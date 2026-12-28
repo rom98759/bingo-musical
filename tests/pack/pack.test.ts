@@ -7,7 +7,7 @@ const songs = Array.from({ length: 9 }, (_, i) => ({
   id: `s${i + 1}`, title: `Titre ${i + 1}`, artist: "Artiste", source: "youtube", ref: `ref${i + 1}`, start: i,
 }));
 const pack = (over: Partial<Pack> = {}): Pack => ({
-  title: "Années 80", theme: "neutre", grid: { size: 3, free: true }, clip: 15, songs,
+  title: "Années 80", theme: "neutre", custom: { word: "", free: "", color: "" }, grid: { size: 3, free: true }, clip: 15, songs,
   cards: [["s1", "s2", "s3", "s4", null, "s5", "s6", "s7", "s8"]], ...over,
 });
 const game = { order: songs.map(s => s.id), played: ["s2"], goal: { kind: "any" as const, count: 1 }, names: ["Zoé"], out: [0],
@@ -46,6 +46,14 @@ test("a song may have no music yet and an unknown source is kept", () => {
   assert.equal(r.pack.songs[1]?.source, "future-source");
 });
 
+test("personal touches travel with the file, and older files without them still open", () => {
+  const custom = { word: "MARIE", free: "30 ans", color: "#8a2be2" };
+  const r = parsePack(serializePack(pack({ custom })));
+  assert.deepEqual(r.ok && r.pack.custom, custom);
+  const old = parsePack(raw(o => { delete o.custom; }));
+  assert.deepEqual(old.ok && old.pack.custom, { word: "", free: "", color: "" });
+});
+
 const refused: [string, string, RegExp][] = [
   ["broken JSON", "{oops", /pas un fichier JSON/],
   ["another JSON file", '{"a":1}', /pas une liste de bingo musical/],
@@ -55,6 +63,7 @@ const refused: [string, string, RegExp][] = [
   ["duplicate song id", raw(o => { o.songs[1].id = "s1"; }), /Chanson 2 : identifiant/],
   ["negative start", raw(o => { o.songs[0].start = -1; }), /Chanson 1 : début/],
   ["too long title", raw(o => { o.songs[0].title = "x".repeat(LIMITS.text + 1); }), /Chanson 1 : titre/],
+  ["colour that is not a colour", raw(o => { o.custom = { word: "", free: "", color: "red;}body{display:none" }; }), /[Pp]ersonnalisation/],
   ["clip out of range", raw(o => { o.clip = 0; }), /[Dd]urée/],
   ["unknown grid size", raw(o => { o.grid.size = 7; }), /[Gg]rille/],
   ["free cell on an even grid", raw(o => { o.grid = { size: 4, free: true }; o.cards = []; delete o.game; }), /[Gg]rille/],

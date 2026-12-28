@@ -57,9 +57,20 @@ export interface GameState {
   out: number[];
 }
 
+/** Personal touches over the theme, "" = keep the theme's own. */
+export interface Custom {
+  /** Letters above the columns, used when there is one per column. */
+  word: string;
+  /** Text of the free cell. */
+  free: string;
+  /** #rrggbb */
+  color: string;
+}
+
 export interface Pack {
   title: string;
   theme: string;
+  custom: Custom;
   grid: Grid;
   /** Clip length, in seconds. */
   clip: number;
