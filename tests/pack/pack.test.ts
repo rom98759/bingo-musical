@@ -10,7 +10,8 @@ const pack = (over: Partial<Pack> = {}): Pack => ({
   title: "Années 80", theme: "neutre", grid: { size: 3, free: true }, clip: 15, songs,
   cards: [["s1", "s2", "s3", "s4", null, "s5", "s6", "s7", "s8"]], ...over,
 });
-const game = { order: songs.map(s => s.id), played: ["s2"], goal: "line" as const, names: ["Zoé"], out: [0] };
+const game = { order: songs.map(s => s.id), played: ["s2"], goal: { kind: "any" as const, count: 1 }, names: ["Zoé"], out: [0],
+  claims: [{ card: 0, goal: { kind: "row" as const, count: 1 }, lines: [{ kind: "row" as const, index: 2 }], at: 1 }] };
 const raw = (change: (o: any) => void) => {
   const o = JSON.parse(serializePack(pack({ game })));
   change(o);
@@ -63,7 +64,11 @@ const refused: [string, string, RegExp][] = [
   ["card without its free centre", raw(o => { o.cards[0][4] = "s9"; }), /Carte 1/],
   ["game playing an unknown song", raw(o => { o.game.played = ["nope"]; }), /[Pp]artie/],
   ["game missing a song in its order", raw(o => { o.game.order.pop(); }), /[Pp]artie/],
-  ["prototype name as goal", raw(o => { o.game.goal = "constructor"; }), /[Pp]artie/],
+  ["prototype name as goal", raw(o => { o.game.goal.kind = "constructor"; }), /[Pp]artie/],
+  ["game asking for too many lines", raw(o => { o.game.goal.count = 9; }), /[Pp]artie/],
+  ["claim on a card that does not exist", raw(o => { o.game.claims[0].card = 5; }), /[Pp]artie/],
+  ["claim on a line outside the grid", raw(o => { o.game.claims[0].lines[0].index = 3; }), /[Pp]artie/],
+  ["claim without its lines", raw(o => { o.game.claims[0].lines = []; }), /[Pp]artie/],
 ];
 for (const [name, text, message] of refused) {
   test(`refuses: ${name}`, () => assert.match(errorsOf(text), message));

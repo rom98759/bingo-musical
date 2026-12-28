@@ -16,18 +16,18 @@ test("the Christmas example is a valid pack with 40 songs and 10 cards", () => {
 test("predicts the first winner of the Christmas game", () => {
   const { cards, songs } = examples.find(e => e.theme === "noel")!;
   const ids = songs.map(s => s.id);
-  const line = simulate(cards, ids, "line", 1000, seeded(1));
+  const line = simulate(cards, ids, { kind: "any", count: 1 }, 1000, seeded(1));
   near(line.median, 14, 1);
   near(line.early, 9, 1);
   near(line.late, 19, 1);
   near(line.tie, 0.12, 0.05);
-  const full = simulate(cards, ids, "full", 1000, seeded(1));
+  const full = simulate(cards, ids, { kind: "full", count: 1 }, 1000, seeded(1));
   near(full.median, 38, 1);
   near(full.tie, 0.34, 0.07);
 });
 
 test("a single card always wins alone and full needs all its songs", () => {
   const card = ["a", "b", "c", "d", null, "e", "f", "g", "h"];
-  const r = simulate([card], [...card.filter(c => c !== null)], "full", 50, seeded(1));
+  const r = simulate([card], [...card.filter(c => c !== null)], { kind: "full", count: 1 }, 50, seeded(1));
   assert.deepEqual(r, { early: 8, median: 8, late: 8, tie: 0 });
 });

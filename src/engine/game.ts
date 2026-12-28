@@ -1,19 +1,10 @@
-import type { Card, GameState } from "../pack/types.ts";
+import type { GameState, Goal } from "../pack/types.ts";
 import { shuffled } from "./cards.ts";
-import { closest, winAt } from "./goals.ts";
 
-export interface Standings {
-  /** Song count at which the first card won, null while nobody has. */
-  at: number | null;
-  /** Cards that won with that same song: more than one is a tie. */
-  winners: number[];
-  later: { card: number; at: number }[];
-  /** Cards one song away from winning. */
-  near: number[];
-}
+export const FIRST_GOAL: Goal = { kind: "any", count: 1 };
 
 export function newGame(songIds: readonly string[], cardCount: number): GameState {
-  return { order: [...songIds], played: [], goal: "line", names: Array(cardCount).fill(""), out: [] };
+  return { order: [...songIds], played: [], goal: FIRST_GOAL, claims: [], names: Array(cardCount).fill(""), out: [] };
 }
 
 export function markPlayed(game: GameState, id: string): GameState {
@@ -28,9 +19,9 @@ export function nextSong(game: GameState): string | null {
   return game.order.find(id => !game.played.includes(id)) ?? null;
 }
 
-/** Same players, no song played. The order is drawn again only when a random source is given. */
+/** Same players, no song played, nothing won. The order is drawn again only when a random source is given. */
 export function restart(game: GameState, random?: () => number): GameState {
-  return { ...game, order: random ? shuffled(game.order, random) : game.order, played: [], goal: "line" };
+  return { ...game, order: random ? shuffled(game.order, random) : game.order, played: [], goal: FIRST_GOAL, claims: [] };
 }
 
 export function toggleOut(game: GameState, card: number): GameState {
@@ -48,19 +39,6 @@ export function syncGame(game: GameState, songIds: readonly string[], cardCount:
     played: game.played.filter(id => known.has(id)),
     names: Array.from({ length: cardCount }, (_, i) => game.names[i] ?? ""),
     out: game.out.filter(c => c < cardCount),
+    claims: game.claims.filter(c => c.card < cardCount),
   };
-}
-
-export function standings(cards: readonly Card[], game: GameState): Standings {
-  const won: { card: number; at: number }[] = [];
-  const near: number[] = [];
-  cards.forEach((card, i) => {
-    if (game.out.includes(i)) return;
-    const win = winAt(card, game.played, game.goal);
-    if (win) won.push({ card: i, at: win.at });
-    else if (closest(card, game.played, game.goal).missing.length === 1) near.push(i);
-  });
-  won.sort((a, b) => a.at - b.at);
-  const at = won[0]?.at ?? null;
-  return { at, winners: won.filter(w => w.at === at).map(w => w.card), later: won.filter(w => w.at !== at), near };
 }

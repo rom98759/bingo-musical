@@ -1,14 +1,15 @@
-import type { Card, GameState, GoalId, Grid, GridSize, Pack, Song } from "./types.ts";
+import { maxCount } from "../engine/goals.ts";
+import type { Card, Claim, GameState, Goal, GoalKind, Grid, GridSize, LineRef, Pack, Song } from "./types.ts";
 
 const FORMAT = "bingo-musical";
 const VERSION = 1;
 
 export const LIMITS = {
   file: 2_000_000, text: 120, ref: 300, id: 40, name: 30,
-  songs: 500, cards: 500, start: 6 * 3600, clipMin: 3, clipMax: 60, errors: 10,
+  songs: 500, cards: 500, claims: 5000, start: 6 * 3600, clipMin: 3, clipMax: 60, errors: 10,
 };
 export const SIZES: readonly GridSize[] = [3, 4, 5];
-export const GOALS: readonly GoalId[] = ["line", "row", "column", "diagonal", "two", "full"];
+export const GOAL_KINDS: readonly GoalKind[] = ["any", "row", "column", "diagonal", "full"];
 
 export type ParseResult = { ok: true; pack: Pack } | { ok: false; errors: string[] };
 
@@ -55,7 +56,7 @@ export function parsePack(text: string): ParseResult {
   // Cards and game refer to songs: checking them against a broken list would only repeat its errors.
   const usable = errors.length === 0 && grid !== null;
   const cards = usable ? readCards(raw.cards, grid, ids, check) : [];
-  const game = usable && raw.game !== undefined ? readGame(raw.game, ids, cards.length) : undefined;
+  const game = usable && raw.game !== undefined ? readGame(raw.game, ids, cards.length, grid.size) : undefined;
   check(game !== null, "Partie en cours invalide.");
 
   if (errors.length || !grid) return { ok: false, errors: errors.slice(0, LIMITS.errors) };
@@ -116,15 +117,37 @@ function readCards(v: unknown, grid: Grid, ids: Set<string>, check: Check): Card
   });
 }
 
-function readGame(v: unknown, ids: Set<string>, cardCount: number): GameState | null {
+const isIndex = (v: unknown, length: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < length;
+
+function readGoal(v: unknown, size: GridSize): Goal | null {
+  if (!isObject(v)) return null;
+  const kind = GOAL_KINDS.find(k => k === v.kind);
+  if (!kind || !isIndex(v.count, maxCount(kind, size) + 1) || v.count === 0) return null;
+  return { kind, count: v.count };
+}
+
+function readClaim(v: unknown, cardCount: number, songCount: number, size: GridSize): Claim | null {
+  if (!isObject(v) || !isIndex(v.card, cardCount) || !isIndex(v.at, songCount + 1) || !Array.isArray(v.lines)) return null;
+  const goal = readGoal(v.goal, size);
+  if (!goal || v.lines.length !== (goal.kind === "full" ? 0 : goal.count)) return null;
+  const lines = v.lines.flatMap((l: unknown): LineRef[] => {
+    const kind = isObject(l) ? (["row", "column", "diagonal"] as const).find(k => k === l.kind) : undefined;
+    return isObject(l) && kind && isIndex(l.index, kind === "diagonal" ? 2 : size) ? [{ kind, index: l.index }] : [];
+  });
+  return lines.length === v.lines.length ? { card: v.card, goal, lines, at: v.at } : null;
+}
+
+function readGame(v: unknown, ids: Set<string>, cardCount: number, size: GridSize): GameState | null {
   if (!isObject(v)) return null;
   const { order, played, names, out } = v;
   const songList = (l: unknown): l is string[] =>
     Array.isArray(l) && new Set(l).size === l.length && l.every(id => ids.has(id));
-  const goal = GOALS.find(g => g === v.goal);
+  const goal = readGoal(v.goal, size);
   if (!goal || !songList(order) || order.length !== ids.size || !songList(played)) return null;
   if (!Array.isArray(names) || names.length !== cardCount || !names.every(n => isText(n, LIMITS.name))) return null;
-  if (!Array.isArray(out) || new Set(out).size !== out.length
-    || !out.every(i => Number.isInteger(i) && i >= 0 && i < cardCount)) return null;
-  return { order: [...order], played: [...played], goal, names: [...names], out: [...out] };
+  if (!Array.isArray(out) || new Set(out).size !== out.length || !out.every(i => isIndex(i, cardCount))) return null;
+  if (!Array.isArray(v.claims) || v.claims.length > LIMITS.claims) return null;
+  const claims = v.claims.flatMap(c => readClaim(c, cardCount, ids.size, size) ?? []);
+  if (claims.length !== v.claims.length) return null;
+  return { order: [...order], played: [...played], goal, claims, names: [...names], out: [...out] };
 }
