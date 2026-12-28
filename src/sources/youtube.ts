@@ -33,10 +33,13 @@ export function youtubeError(code: number): string {
 
 interface YTPlayer {
   loadVideoById(video: { videoId: string; startSeconds: number }): void;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
+  playVideo(): void;
   pauseVideo(): void;
   setVolume(volume: number): void;
   getPlayerState(): number;
   getCurrentTime(): number;
+  getDuration(): number;
   getVideoData(): { video_id?: string };
 }
 interface YTApi {
@@ -78,6 +81,8 @@ export const youtube: Source = {
     let player: YTPlayer | null = null;
     let asked: { videoId: string; startSeconds: number } | null = null;
     let volume = 1;
+    /** Until the video gets there, its clock still tells the time before the jump. */
+    let jumping = false;
     let creating = false;
 
     const create = () => {
@@ -111,7 +116,16 @@ export const youtube: Source = {
     return {
       play(ref, start) {
         asked = { videoId: ref, startSeconds: start };
-        if (player) player.loadVideoById(asked);
+        jumping = false;
+        // 1 playing, 2 paused, 3 buffering: already loaded, and loading again takes seconds
+        if (player && player.getVideoData().video_id === ref && [1, 2, 3].includes(player.getPlayerState()) && player.getCurrentTime() > 0) {
+          jumping = true;
+          player.seekTo(start, true);
+          player.playVideo();
+          // Some jumps never finish loading: start over from scratch
+          const wanted = asked;
+          setTimeout(() => { if (jumping && asked === wanted) player?.loadVideoById(wanted); }, 3000);
+        } else if (player) player.loadVideoById(asked);
         else if (!creating) create();
       },
       stop() {
@@ -123,9 +137,14 @@ export const youtube: Source = {
         player?.setVolume(Math.round(v * 100));
       },
       // State 1 = playing. The id differs while an ad or the previous video is on.
-      position: () =>
-        player && asked && player.getPlayerState() === 1 && player.getVideoData().video_id === asked.videoId
-          ? player.getCurrentTime() : null,
+      position() {
+        if (!player || !asked || player.getPlayerState() !== 1 || player.getVideoData().video_id !== asked.videoId) return null;
+        const now = player.getCurrentTime();
+        if (jumping && Math.abs(now - asked.startSeconds) > 5) return null;
+        jumping = false;
+        return now;
+      },
+      length: () => player?.getDuration() || null,
     };
   },
 };

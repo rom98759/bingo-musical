@@ -1,18 +1,30 @@
-import { editPack, editSong, type AppState } from "../app/state.ts";
+import { type AppState } from "../app/state.ts";
 import { checkCard, claimLines, overview, unclaim, type CardCheck } from "../engine/check.ts";
 import { markPlayed, nextSong, restart, toggleOut, unmark } from "../engine/game.ts";
-import { maxCount } from "../engine/goals.ts";
+import { CHOICES, sameGoal, toggleGoal } from "../engine/goals.ts";
 import { LIMITS } from "../pack/pack.ts";
-import type { GameState, GoalKind, LineRef } from "../pack/types.ts";
+import type { GameState, Goal, GridSize } from "../pack/types.ts";
+import { mp3Library } from "../sources/mp3.ts";
 import type { App, Screen } from "./app.ts";
 import { lengthClass } from "./card.ts";
-import { confirmBox, fill, h, icon, pickFiles } from "./dom.ts";
+import { clipSeconds, createClipPanel } from "./clip.ts";
+import { confirmBox, fill, h, icon, pickFiles, svg } from "./dom.ts";
 import { createMedia } from "./media.ts";
-import { sourceOf } from "../sources/index.ts";
-import { mp3Library } from "../sources/mp3.ts";
-import { capital, claimName, clock, joined, lineName, nth, plural } from "./text.ts";
+import { clipTimes, songProblem, syncRows } from "./songs.ts";
+import { capital, claimName, goalName, joined, lineName, nth, plural } from "./text.ts";
 
-const KINDS: readonly (readonly [GoalKind, string])[] = [["any", "Tout"], ["row", "Ligne"], ["column", "Colonne"], ["diagonal", "Diagonale"], ["full", "Pleine"]];
+/** A small grid showing one way to win. */
+function goalPicture({ kind, count }: Goal, size: GridSize): SVGSVGElement {
+  const middle = Math.floor(size / 2);
+  // Two or more lines: spread over the grid, so that they read as separate lines
+  const rows = [[], [middle], [0, size - 1], [0, middle, size - 1], [0, 1, size - 2, size - 1]][count] ?? [];
+  const inside = (r: number, c: number) => kind === "full" || (kind === "column" ? c === middle : kind === "diagonal" ? r === c : rows.includes(r));
+  const squares = Array.from({ length: size * size }, (_, i) => {
+    const r = Math.floor(i / size), c = i % size;
+    return `<rect x="${c * 10 + 1}" y="${r * 10 + 1}" width="8" height="8" rx="1.5" fill="currentColor" opacity="${inside(r, c) ? 1 : .22}"/>`;
+  });
+  return svg(squares.join(""), `0 0 ${size * 10} ${size * 10}`, { width: "32", height: "32" });
+}
 
 export function playScreen(app: App): Screen {
   let current: string | null = null;
@@ -23,18 +35,20 @@ export function playScreen(app: App): Screen {
   const setGame = (edit: (g: GameState) => GameState) => app.change(s => ({ ...s, game: edit(s.game) }));
   const songOf = (id: string | null) => app.state?.pack.songs.find(s => s.id === id) ?? null;
 
-  const bar = h("i");
-  const progress = (share: number) => { bar.style.transform = `scaleX(${share})`; };
+  const clip = createClipPanel(app, { song: () => songOf(current), play: () => replay(), setDuration: s => media.clip.setDuration(s) });
   const message = h("p", { class: "message", role: "status" });
   const media = createMedia({
-    progress,
+    progress: p => clip.progress(p),
     start: song => { fill(message); setGame(g => markPlayed(g, song.id)); },
+    end: () => clip.progress(null),
     error: (song, text) => {
       skipped.add(song.id);
-      const missing = sourceOf(song.source)?.missing?.(song.ref);
-      fill(message, `${text} Il n'est pas compté comme passé. `,
+      clip.progress(null);
+      const missing = songProblem(song) !== "" && song.ref !== "";
+      fill(message, `${text} Il n'est pas compté comme joué. `,
         missing && h("button", { class: "link", onclick: () => void findFiles(song.id) }, "Choisir le dossier MP3"), missing && " ou ",
         h("button", { class: "link", onclick: () => { fill(message); setGame(g => markPlayed(g, song.id)); } }, missing ? "le compter quand même" : "Le compter quand même"));
+      if (app.state) update(app.state);
     },
   });
 
@@ -44,10 +58,11 @@ export function playScreen(app: App): Screen {
     skipped.delete(id);
     current = id;
     fill(message);
-    progress(0);
-    media.clip.play(song, app.state.pack.clip);
-    media.show(song);
+    clip.progress(null);
+    // Drawn first: a song that cannot play answers at once with a message
     update(app.state);
+    media.clip.play(song, clipSeconds(app.state));
+    media.show(song);
   };
   const findFiles = async (id: string) => {
     if (!mp3Library.add(await pickFiles({ folder: true }))) return;
@@ -58,76 +73,54 @@ export function playScreen(app: App): Screen {
     if (!app.state) return;
     const id = nextSong(app.state.game, skipped);
     if (id) play(id);
-    else fill(message, skipped.size ? "Il ne reste que des titres impossibles à lire." : "Tous les titres sont passés.");
+    else fill(message, skipped.size ? "Il ne reste que des titres impossibles à lire." : "Tous les titres sont joués.");
   };
   const replay = () => { if (current) play(current); };
-  const stop = () => media.clip.stop();
+  const stop = () => { media.clip.stop(); clip.progress(null); };
+  const forgetSong = () => {
+    stop();
+    current = null;
+    fill(message);
+    media.show(null);
+  };
   const undo = () => {
     const last = app.state?.game.played.at(-1);
     if (!last) return;
-    stop();
-    current = null;
-    progress(0);
-    media.show(null);
+    forgetSong();
     setGame(g => unmark(g, last));
     fill(message, `« ${songOf(last)?.title ?? ""} » n'est plus compté.`);
   };
   const again = async () => {
     const played = app.state?.game.played.length ?? 0;
-    if (played && !await confirmBox("Recommencer la partie ?", "Les titres passés et les lignes validées seront oubliés, et l'ordre des titres change. Les cartes et les noms restent.", "Recommencer")) return;
-    stop();
-    current = null;
+    if (played && !await confirmBox("Recommencer la partie ?", "Les titres joués et les cartes validées seront oubliés, et l'ordre des titres change. Les cartes et les noms restent.", "Recommencer")) return;
+    forgetSong();
     skipped.clear();
-    progress(0);
-    fill(message);
-    media.show(null);
     setGame(g => restart(g, Math.random));
-  };
-  const setClip = (by: number) => app.change(s => editPack(s, { clip: Math.min(LIMITS.clipMax, Math.max(LIMITS.clipMin, s.pack.clip + by)) }));
-  const setStart = (by: number) => {
-    const song = songOf(current);
-    if (!song) return;
-    app.change(s => editSong(s, song.id, { start: Math.max(0, song.start + by) }));
-    play(song.id);
   };
 
   // Left: player
   const songTitle = h("h2");
   const songInfo = h("p", { class: "t2" });
-  const clipText = h("b");
-  const startText = h("b");
-  const step = (label: string, value: HTMLElement, less: string, plus: string, change: (by: number) => void) => {
-    const buttons = [h("button", { "aria-label": less, onclick: () => change(-1) }, "−"), h("button", { "aria-label": plus, onclick: () => change(1) }, "+")] as const;
-    return { buttons, el: h("div", {}, h("span", {}, label), h("span", { class: "step" }, buttons[0], value, buttons[1])) };
-  };
-  const clipStep = step("Durée de l'extrait", clipText, "Raccourcir d'une seconde", "Allonger d'une seconde", setClip);
-  const startStep = step("Début de l'extrait", startText, "Commencer une seconde plus tôt", "Commencer une seconde plus tard", setStart);
   const nextButton = h("button", { class: "pri", onclick: next, title: "Espace" }, icon("next"), "Titre suivant");
   const replayButton = h("button", { onclick: replay, title: "R" }, icon("replay"), "Rejouer");
   const undoButton = h("button", { class: "ter", onclick: undo }, icon("undo"), "Annuler ce titre");
-  const stats = h("dl", { class: "stats" });
-  const left = h("section", {}, media.el, songTitle, songInfo, h("div", { class: "bar" }, bar),
+  const left = h("section", {}, media.el, songTitle, songInfo, clip.time,
     h("div", { class: "row controls" }, nextButton, replayButton, h("button", { onclick: stop, title: "S" }, icon("stop"), "Arrêter")),
-    message,
-    h("div", { class: "steps" }, clipStep.el, startStep.el),
-    h("div", { class: "row between" }, undoButton, h("button", { class: "ter", onclick: () => void again() }, icon("shuffle"), "Mélanger et recommencer")),
-    h("h3", { class: "top" }, "La partie en chiffres"), stats);
+    message, clip.el,
+    h("div", { class: "row between" }, undoButton, h("button", { class: "ter", onclick: () => void again() }, icon("shuffle"), "Mélanger et recommencer")));
 
-  // Middle: winners and songs
-  const wonList = h("ul", { class: "won-list" });
-  const readyList = h("p", { class: "ready" });
-  const nextList = h("ul", { class: "next-list" });
-  const playedHead = h("h3", { class: "top" });
-  const playedList = h("ol");
-  const comingList = h("ol");
-  const coming = h("details", {}, h("summary", {}, "Titres à venir"), comingList);
+  // Middle: songs
+  const comingInfo = h("p");
+  const coming = h("ol", { class: "songs" });
+  const playedInfo = h("p");
+  const played = h("ol", { class: "songs played" });
   const middle = h("section", { class: "mid" },
-    h("h3", {}, "Déjà gagné"), wonList, h("h3", { class: "top" }, "Prochaines à gagner"), readyList, nextList, playedHead, playedList, coming);
+    h("div", {}, h("h3", {}, "À venir"), comingInfo, coming),
+    h("div", {}, h("h3", {}, "Déjà joués"), playedInfo, played));
 
   // Right: cards
-  const kindButtons = KINDS.map(([kind, label]) => [kind, h("button", { onclick: () => setGame(g => ({ ...g, goal: { kind, count: Math.min(g.goal.count, maxCount(kind, app.state?.pack.grid.size ?? 5)) } })) }, label)] as const);
-  const countButtons = [1, 2, 3, 4].map(n => [n, h("button", { onclick: () => setGame(g => ({ ...g, goal: { ...g.goal, count: n } })) }, n)] as const);
-  const countField = h("div", { role: "group", "aria-label": "Combien" }, h("span", {}, "Combien"), h("div", { class: "seg" }, ...countButtons.map(b => b[1])));
+  const goals = h("div", { class: "goals", role: "group", "aria-label": "Qu'est-ce qui gagne ?" });
+  const goalsText = h("p", { class: "t2" });
   const tiles = h("div", { class: "tiles" });
   const panel = h("div", { class: "panel" });
   const player = h("input", { id: "player", maxLength: LIMITS.name, placeholder: "Nom, si tu veux", autocomplete: "off",
@@ -135,62 +128,57 @@ export function playScreen(app: App): Screen {
     onkeydown: (e: KeyboardEvent) => { if (e.key === "Enter") player.blur(); } });
   const outButton = h("button", { onclick: () => { const i = selected; if (i !== null) setGame(g => toggleOut(g, i)); } });
   const who = h("div", { class: "who" }, h("label", { htmlFor: "player" }, "Joueur"), player, outButton);
-  const withCards = h("div", {},
-    h("div", { class: "modes" }, h("div", { role: "group", "aria-label": "Pour gagner" }, h("span", {}, "Pour gagner"), h("div", { class: "seg" }, ...kindButtons.map(b => b[1]))), countField),
-    tiles, panel, who);
+  const wonList = h("ul");
+  const nextList = h("ul");
+  const figures = h("p", { class: "t2" });
+  const withCards = h("div", {}, h("h3", {}, "Qu'est-ce qui gagne ?"), goals, goalsText, tiles, panel, who,
+    h("div", { class: "info" }, h("div", {}, h("h3", {}, "Déjà gagné"), wonList), h("div", {}, h("h3", {}, "Prochaines à gagner"), nextList)), figures);
   const noCards = h("div", { class: "empty" }, h("p", { class: "t2" }, "Pas encore de cartes : tu peux déjà écouter les titres."), h("button", { onclick: () => app.go("cartes") }, "Créer les cartes"));
   const right = h("section", {}, withCards, noCards);
 
   const cardLabel = (g: GameState, i: number) => `Carte ${i + 1}${g.names[i] ? ` (${g.names[i]})` : ""}`;
 
-  function verdict(state: AppState, i: number, c: CardCheck): HTMLElement {
-    const { game, pack } = state;
+  function verdict({ pack, game }: AppState, i: number, c: CardCheck, titles: ReadonlyMap<string, string>): HTMLElement {
     const label = cardLabel(game, i);
-    const titles = new Map(pack.songs.map(s => [s.id, s.title]));
-    const out = game.out.includes(i) ? " Attention : cette carte est notée comme pas distribuée." : "";
-    const missing = c.missing.length ? `Il manque ${plural(c.missing.length, "titre")}${c.missing.length <= 3 ? ` : ${c.missing.map(id => titles.get(id)).join(", ")}` : ""}.` : "Plus rien à gagner dans ce mode.";
-    if (c.ok) {
-      const accept = (lines: readonly LineRef[]) => () => setGame(g => claimLines(pack.cards, g, i, lines));
-      const { kind, count } = game.goal;
-      // One line asked and several ready: the host picks the one the player shows
-      const choices = kind !== "full" && count === 1
-        ? c.lines.filter(l => (kind === "any" || l.kind === kind) && claimLines(pack.cards, game, i, [l]) !== game).map(l => [l])
-        : [c.target];
-      const what = kind === "full" ? "Carte pleine, complète" : `${capital(joined(c.target.map(lineName)))}, ${c.target.length > 1 ? "complètes" : "complète"}`;
-      return h("div", { class: "res ok" }, icon("check", 24), h("div", {}, h("b", {}, `${label} : OK`), h("p", {}, `${what} au ${nth(c.at ?? 0)} titre.${out}`)),
-        h("div", { class: "accept" }, ...choices.map(lines => h("button", { class: "val", onclick: accept(lines) }, choices.length > 1 ? `Valider ${lineName(lines[0]!)}` : "Valider"))));
-    }
-    const position = game.claims.findLastIndex(x => x.card === i && (game.goal.kind === "full" ? x.goal.kind === "full" : x.goal.count === game.goal.count && x.goal.kind !== "full"));
-    const claim = game.claims[position];
-    if (claim) {
-      return h("div", { class: "res done" }, icon("lock", 24), h("div", {}, h("b", {}, `${label} : ${claimName(claim)}, déjà validé`), h("p", {}, `Au ${nth(claim.at)} titre. ${game.goal.kind === "full" ? "" : missing}${out}`)),
-        h("button", { onclick: () => setGame(g => unclaim(g, position)) }, "Retirer"));
-    }
-    return h("div", { class: "res no" }, icon("cross", 24), h("div", {}, h("b", {}, `${label} : pas OK`), h("p", {}, missing + out)));
+    const claims = game.claims.map((claim, position) => ({ claim, position })).filter(x => x.claim.card === i);
+    const way = c.goal && (c.target.length === 1 ? lineName(c.target[0]!) : goalName(c.goal));
+    const names = c.missing.length <= 3 ? ` : ${c.missing.map(id => titles.get(id)).join(", ")}` : "";
+    const lines = [
+      ...c.wins.map(w => h("li", {},
+        h("span", {}, `${capital(w.lines.length ? joined(w.lines.map(lineName)) : "carte pleine")}, ${w.lines.length > 1 ? "complètes" : "complète"} au ${nth(w.at)} titre`),
+        h("button", { class: "val", onclick: () => setGame(g => claimLines(pack.cards, g, i, w.goal, w.lines)) }, "Valider"))),
+      ...claims.map(({ claim, position }) => h("li", {},
+        h("span", {}, icon("lock"), `${capital(claimName(claim))}, validé au ${nth(claim.at)} titre`),
+        h("button", { onclick: () => setGame(g => unclaim(g, position)) }, "Retirer"))),
+      !c.ok && way && h("li", {}, `${capital(way)} : il manque ${plural(c.missing.length, "titre")}${names}.`),
+      !c.ok && !way && !claims.length && h("li", {}, "Allume au moins un dessin au-dessus."),
+      game.out.includes(i) && h("li", {}, "Attention : cette carte est notée comme pas distribuée."),
+    ];
+    const [look, sign, text] = c.ok ? ["ok", "check", "OK"] as const : claims.length ? ["done", "lock", "déjà validée"] as const : ["no", "cross", "pas OK"] as const;
+    return h("div", { class: `res ${look}` }, icon(sign, 24), h("div", {}, h("b", {}, `${label} : ${text}`), h("ul", {}, ...lines)));
   }
 
-  function details(state: AppState, i: number, c: CardCheck): HTMLElement[] {
-    const { pack } = state;
-    const titles = new Map(pack.songs.map(s => [s.id, s.title]));
-    const kind = (label: string, k: LineRef["kind"]) => {
-      const lines = c.lines.filter(l => l.kind === k);
-      return h("div", { class: lines.length ? "yes" : "" }, h("dt", {}, label),
-        h("dd", {}, ...(lines.length ? lines.flatMap(l => [icon(l.claimed ? "lock" : "check"), h("span", {}, `n° ${l.index + 1}`)]) : ["pas OK"])));
-    };
+  function cardGrid({ pack }: AppState, i: number, c: CardCheck, titles: ReadonlyMap<string, string>): HTMLElement {
+    const winning = new Set(c.wins.flatMap(w => w.cells));
     const target = new Set(c.cells);
     const locked = new Set(c.lines.filter(l => l.claimed).flatMap(l => l.cells));
-    const full = c.full.done === c.full.total;
-    return [
-      h("dl", { class: "kinds" }, kind("Ligne", "row"), kind("Colonne", "column"), kind("Diagonale", "diagonal"),
-        h("div", { class: full ? "yes" : "" }, h("dt", {}, "Carte pleine"), h("dd", {}, full ? icon(c.full.claimed ? "lock" : "check") : null, `${c.full.done} sur ${c.full.total}`))),
-      h("div", { class: "grid", style: `--n:${pack.grid.size}` }, ...pack.cards[i]!.map((id, k) => {
-        const turn = c.heardAt[k];
-        const title = id === null ? "Case offerte" : titles.get(id) ?? "";
-        const miss = target.has(k) && turn === null && c.missing.length <= 3;
-        const look = target.has(k) && c.ok ? "win" : locked.has(k) ? "lock" : miss ? "miss" : turn !== null ? "hit" : "";
-        return h("div", { class: look }, h("span", { class: lengthClass(title) }, title), turn ? h("i", {}, nth(turn)) : miss ? h("i", {}, "manque") : null);
-      })),
-    ];
+    return h("div", { class: "grid", style: `--n:${pack.grid.size}` }, ...pack.cards[i]!.map((id, k) => {
+      const turn = c.heardAt[k];
+      const title = id === null ? "Case offerte" : titles.get(id) ?? "";
+      const miss = target.has(k) && turn === null && c.missing.length <= 3;
+      const look = winning.has(k) ? "win" : locked.has(k) ? "lock" : miss ? "miss" : turn !== null ? "hit" : "";
+      return h("div", { class: look }, h("span", { class: lengthClass(title) }, title), turn ? h("i", {}, nth(turn)) : miss ? h("i", {}, "manque") : null);
+    }));
+  }
+
+  function updateGoals({ pack, game }: AppState): void {
+    if (goals.dataset.size !== String(pack.grid.size)) {
+      goals.dataset.size = String(pack.grid.size);
+      fill(goals, ...CHOICES.map(goal => h("button", { onclick: () => setGame(g => ({ ...g, goals: toggleGoal(g.goals, goal) })) },
+        goalPicture(goal, pack.grid.size), capital(goalName(goal)))));
+    }
+    CHOICES.forEach((goal, i) => goals.children[i]!.setAttribute("aria-pressed", String(game.goals.some(g => sameGoal(g, goal)))));
+    fill(goalsText, ...(game.goals.length ? ["On gagne avec : ", h("b", {}, joined(game.goals.map(goalName), "ou")), "."] : ["Allume au moins un dessin."]));
   }
 
   function updateTiles({ pack, game }: AppState): void {
@@ -207,67 +195,79 @@ export function playScreen(app: App): Screen {
       const b = tiles.children[i]!;
       b.className = out ? "out" : c.ok ? "won" : c.missing.length === 1 ? "near" : "";
       b.setAttribute("aria-pressed", String(i === selected));
-      const state = out ? "pas en jeu" : c.ok ? "OK" : c.missing.length ? `manque ${c.missing.length}` : "fini";
+      const state = out ? "pas en jeu" : c.ok ? "gagné" : c.missing.length ? `manque ${c.missing.length}` : game.goals.length ? "validée" : "";
       fill(b, h("b", {}, i + 1), h("span", {}, state), won ? h("em", { title: "A déjà gagné" }, icon("cup", 14)) : null, game.names[i] ? h("small", {}, game.names[i]) : null);
     });
   }
 
+  function updateSongs({ pack, game }: AppState): void {
+    const songs = new Map(pack.songs.map(s => [s.id, s]));
+    const done = new Set(game.played);
+    const left = game.order.filter(id => !done.has(id) && id !== current);
+    const first = nextSong({ ...game, order: left }, skipped);
+    const minutes = Math.ceil((left.length * pack.clip) / 60);
+    comingInfo.textContent = left.length
+      ? `${plural(left.length, "titre")}${pack.whole ? "" : `, environ ${minutes} min d'extraits`}. Clique pour en jouer un.` : "Plus aucun titre.";
+    playedInfo.textContent = game.played.length ? `${plural(game.played.length, "titre")}, le dernier en haut` : "Aucun pour l'instant.";
+    syncRows(coming, left.map((id, i) => {
+      const song = songs.get(id)!;
+      return { song, label: id === first ? "→" : String(i + 1), time: clipTimes(song, pack), problem: songProblem(song) || (skipped.has(id) ? "illisible" : ""), look: id === first ? "first" : "" };
+    }), play);
+    syncRows(played, game.played.map((id, i) => {
+      const song = songs.get(id)!;
+      return { song, label: String(i + 1), time: id === current ? "maintenant" : clipTimes(song, pack), look: id === current ? "on" : "" };
+    }).reverse(), play);
+  }
+
+  let drawn: unknown[] = [];
+  function updateCards(state: AppState): void {
+    const { pack, game } = state;
+    withCards.hidden = !pack.cards.length;
+    noCards.hidden = pack.cards.length > 0;
+    // Clip settings change nothing here, and rebuilding would lose a click on "Valider" made while leaving a field
+    const now = [game, pack.cards, selected, pack.songs.map(s => s.title).join("\n")];
+    if (now.every((x, i) => x === drawn[i])) return;
+    drawn = now;
+
+    updateGoals(state);
+    updateTiles(state);
+    const o = overview(pack.cards, game);
+    fill(wonList, ...(game.claims.length
+      ? game.claims.map(c => h("li", {}, h("b", {}, cardLabel(game, c.card)), h("span", {}, `${claimName(c)}, ${nth(c.at)} titre`)))
+      : [h("li", { class: "t2" }, "Personne pour l'instant")]));
+    fill(nextList, ...(o.next.length
+      ? o.next.slice(0, 3).map(n => h("li", {}, h("b", {}, cardLabel(game, n.card)), h("span", {}, n.songsLeft === 1 ? "au prochain titre" : `dans ${n.songsLeft} titres`)))
+      : [h("li", { class: "t2" }, "Aucune carte en attente")]));
+    figures.textContent = `${plural(game.played.length, "titre")} sur ${pack.songs.length}, ${plural(game.claims.length, "validation")}, `
+      + `${plural(o.near.length, "carte")} à un titre de gagner, ${pack.cards.length - game.out.length} en jeu.`;
+
+    who.hidden = selected === null;
+    if (selected === null) {
+      fill(panel, h("p", { class: "t2 shout" }, "Quelqu'un crie BINGO ? Clique sur le numéro de sa carte."));
+      return;
+    }
+    const titles = new Map(pack.songs.map(s => [s.id, s.title]));
+    const c = checkCard(pack.cards, game, selected);
+    fill(panel, verdict(state, selected, c, titles), cardGrid(state, selected, c, titles),
+      h("p", { class: "t2 has" }, `Lignes complètes sur cette carte : ${c.lines.length ? joined(c.lines.map(lineName)) : "aucune"}. ${c.full.done} titres sur ${c.full.total}.`));
+    if (document.activeElement !== player) player.value = game.names[selected] ?? "";
+    outButton.textContent = game.out.includes(selected) ? "Remettre en jeu" : "Carte pas distribuée";
+  }
+
   function update(state: AppState): void {
     const { pack, game } = state;
-    const titles = new Map(pack.songs.map(s => [s.id, s.title]));
-    if (current && !titles.has(current)) current = null;
+    if (current && !pack.songs.some(s => s.id === current)) current = null;
     if (selected !== null && selected >= pack.cards.length) selected = null;
     const song = songOf(current);
-
     songTitle.textContent = song?.title ?? (game.played.length ? "En pause" : "Prêt à jouer");
-    songInfo.textContent = song
-      ? `${song.artist ? `${song.artist}, ` : ""}n° ${pack.songs.indexOf(song) + 1} de la liste`
-      : pack.songs.length ? "Appuie sur « Titre suivant » ou sur la barre d'espace." : "Ta liste est vide.";
-    clipText.textContent = `${pack.clip} s`;
-    startText.textContent = song ? clock(song.start) : "0:00";
-    for (const b of startStep.buttons) b.disabled = !song;
+    songInfo.textContent = song ? song.artist || "Artiste inconnu"
+      : pack.songs.length ? "Appuie sur « Titre suivant » ou sur Espace." : "Ta liste est vide.";
     nextButton.disabled = !pack.songs.length;
     replayButton.disabled = !song;
     undoButton.disabled = !game.played.length;
-
-    const o = overview(pack.cards, game);
-    const stat = (label: string, value: string | number) => h("div", {}, h("dt", {}, label), h("dd", {}, value));
-    fill(stats, stat("Titres passés", `${game.played.length} sur ${pack.songs.length}`), stat("Validations", game.claims.length),
-      stat("Cartes à 1 titre", o.near.length), stat("Cartes en jeu", pack.cards.length - game.out.length));
-
-    fill(wonList, ...(game.claims.length
-      ? game.claims.map(c => h("li", {}, icon("cup"), h("span", {}, h("b", {}, cardLabel(game, c.card)), `${claimName(c)}, au ${nth(c.at)} titre`)))
-      : [h("li", { class: "t2" }, "Personne pour l'instant.")]));
-    readyList.hidden = !o.ready.length;
-    fill(readyList, icon("check"), `${o.ready.length > 1 ? "Cartes" : "Carte"} ${joined(o.ready.map(r => r.card + 1))} : OK, pas encore ${o.ready.length > 1 ? "validées" : "validée"}.`);
-    fill(nextList, ...(o.next.length
-      ? [...o.next.slice(0, 3).map(n => h("li", {}, h("b", {}, cardLabel(game, n.card)), h("span", {}, n.songsLeft === 1 ? "au prochain titre" : `dans ${n.songsLeft} titres`))), h("li", { class: "note" }, "Si chacun reconnaît tout.")]
-      : [h("li", { class: "t2" }, "Aucune carte en attente.")]));
-
-    const row = (id: string, label: string) => h("li", { class: id === current ? "on" : "" }, h("button", { title: "Jouer ce titre", onclick: () => play(id) }, h("b", {}, label), h("span", {}, titles.get(id) ?? "")));
-    fill(playedHead, "Titres passés", h("em", {}, `${game.played.length} sur ${pack.songs.length}`));
-    fill(playedList, ...game.played.map((id, i) => row(id, nth(i + 1))).reverse());
-    const done = new Set(game.played);
-    const left = game.order.filter(id => !done.has(id));
-    coming.hidden = !left.length;
-    fill(comingList, ...left.map((id, i) => row(id, nth(game.played.length + i + 1))));
-
-    withCards.hidden = !pack.cards.length;
-    noCards.hidden = pack.cards.length > 0;
-    for (const [kind, b] of kindButtons) b.setAttribute("aria-pressed", String(kind === game.goal.kind));
-    const most = maxCount(game.goal.kind, pack.grid.size);
-    countField.hidden = game.goal.kind === "full";
-    for (const [n, b] of countButtons) { b.setAttribute("aria-pressed", String(n === game.goal.count)); b.hidden = n > most; }
-    updateTiles(state);
-    who.hidden = selected === null;
-    if (selected === null) {
-      fill(panel, h("p", { class: "t2 empty" }, "Quelqu'un crie BINGO ? Clique sur le numéro de sa carte."));
-      return;
-    }
-    const c = checkCard(pack.cards, game, selected);
-    fill(panel, verdict(state, selected, c), ...details(state, selected, c));
-    if (document.activeElement !== player) player.value = game.names[selected] ?? "";
-    outButton.textContent = game.out.includes(selected) ? "Remettre en jeu" : "Carte pas distribuée";
+    clip.update(state);
+    updateSongs(state);
+    updateCards(state);
   }
 
   const el = h("main", { class: "screen play-screen" }, left, middle, right);
@@ -286,12 +286,9 @@ export function playScreen(app: App): Screen {
   // What could not play may be fixed on another screen
   const leave = () => { stop(); skipped.clear(); };
   const reset = () => {
-    leave();
-    current = null;
+    forgetSong();
+    skipped.clear();
     selected = null;
-    progress(0);
-    fill(message);
-    media.show(null);
   };
   return { el, update, leave, reset };
 }

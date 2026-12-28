@@ -58,6 +58,7 @@ export const mp3: Source = {
       },
       setVolume(volume) { audio.volume = volume; },
       position: () => (active && !audio.paused && !audio.seeking && audio.readyState >= 3 ? audio.currentTime : null),
+      length: () => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : null),
     };
   },
 };

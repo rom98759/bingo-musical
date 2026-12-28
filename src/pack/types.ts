@@ -49,7 +49,8 @@ export interface Claim {
 export interface GameState {
   order: string[];
   played: string[];
-  goal: Goal;
+  /** What wins in this round: any of them is enough. */
+  goals: Goal[];
   claims: Claim[];
   /** One player name per card, "" = unknown. */
   names: string[];
@@ -74,6 +75,8 @@ export interface Pack {
   grid: Grid;
   /** Clip length, in seconds. */
   clip: number;
+  /** Songs play to their end, whatever `clip` says. */
+  whole: boolean;
   songs: Song[];
   cards: Card[];
   game?: GameState;

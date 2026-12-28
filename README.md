@@ -12,7 +12,8 @@ les extraits et on vérifie les gagnants. Pour les familles, les soirées et les
 - Musique : YouTube et fichiers MP3.
 - Cartes 3×3, 4×4 ou 5×5, toutes différentes, à imprimer par 1, 2 ou 4 par page avec la feuille de l'animateur.
 - Trois thèmes, avec ton mot au-dessus des colonnes, ton texte et ta couleur.
-- Vérification d'une carte en un clic : ligne, colonne, diagonale ou carte pleine, de 1 à 4 lignes. Une ligne validée ne sert pas deux fois.
+- Début de chaque extrait choisi d'un clic dans la chanson, durée au choix ou chansons entières.
+- Vérification d'une carte en un clic : ligne, colonne, diagonale, plusieurs lignes ou carte pleine, à combiner librement. Une ligne validée ne sert pas deux fois.
 
 ## Utiliser
 

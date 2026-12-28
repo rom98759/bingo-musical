@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { generateCards } from "../../src/engine/cards.ts";
-import { checkCard, claimLines, overview, unclaim } from "../../src/engine/check.ts";
+import { checkCard, claimLines as claimFor, overview, unclaim } from "../../src/engine/check.ts";
 import { markPlayed, newGame, restart, toggleOut } from "../../src/engine/game.ts";
 import { maxCount } from "../../src/engine/goals.ts";
-import type { GameState, Goal } from "../../src/pack/types.ts";
+import type { GameState, Goal, LineRef } from "../../src/pack/types.ts";
 import { seeded } from "./random.ts";
 
 // Card 1    Card 2    Card 3
@@ -18,7 +18,9 @@ const cards = [
 ];
 const ids = ["a", "b", "c", "d", "e", "f", "g", "h", "x"];
 const ANY: Goal = { kind: "any", count: 1 };
-const play = (songs: string[], goal = ANY): GameState => ({ ...songs.reduce(markPlayed, newGame(ids, 3)), goal });
+const play = (songs: string[], ...goals: Goal[]): GameState => ({ ...songs.reduce(markPlayed, newGame(ids, 3)), goals: goals.length ? goals : [ANY] });
+/** Validates for the only goal of the game. */
+const claimLines = (deck: typeof cards, g: GameState, card: number, lines: LineRef[]) => claimFor(deck, g, card, g.goals[0]!, lines);
 const row = (index: number) => ({ kind: "row" as const, index });
 const column = (index: number) => ({ kind: "column" as const, index });
 
@@ -59,7 +61,7 @@ test("another line of the same card can still be validated", () => {
 
 test("a line validated alone still counts for the two-line round, once", () => {
   const two: Goal = { kind: "any", count: 2 };
-  let g = { ...claimLines(cards, play(["d", "e", "b", "g"]), 0, [row(1)]), goal: two };
+  let g = { ...claimLines(cards, play(["d", "e", "b", "g"]), 0, [row(1)]), goals: [two] };
   assert.equal(checkCard(cards, g, 0).ok, true);
   g = claimLines(cards, g, 0, [row(1), column(1)]);
   assert.equal(g.claims.length, 2);
@@ -76,9 +78,9 @@ test("a full card is validated once", () => {
 test("only what is complete and asked for can be validated", () => {
   const g = play(["d", "e"], { kind: "row", count: 1 });
   assert.equal(claimLines(cards, g, 0, [row(0)]), g, "incomplete line");
-  assert.equal(claimLines(cards, { ...g, goal: { kind: "column", count: 1 } }, 0, [row(1)]).claims.length, 0, "wrong kind");
+  assert.equal(claimLines(cards, { ...g, goals: [{ kind: "column", count: 1 }] }, 0, [row(1)]).claims.length, 0, "wrong kind");
   assert.equal(claimLines(cards, g, 0, []), g, "nothing chosen");
-  assert.equal(claimLines(cards, { ...g, goal: { kind: "row", count: 2 } }, 0, [row(1), row(1)]).claims.length, 0, "same line twice");
+  assert.equal(claimLines(cards, { ...g, goals: [{ kind: "row", count: 2 }] }, 0, [row(1), row(1)]).claims.length, 0, "same line twice");
 });
 
 test("a validation made by mistake can be taken back", () => {
@@ -144,7 +146,7 @@ test("results match games replayed song by song on paper, for every grid and goa
             deck.forEach((card, i) => { if (!wonAt.has(i) && wonOnPaper(card, heard, { kind, count })) wonAt.set(i, k + 1); });
           });
           for (const turn of [10, 25, 39]) {
-            const game = { ...newGame(songs, 10), order, goal: { kind, count }, played: order.slice(0, turn) };
+            const game = { ...newGame(songs, 10), order, goals: [{ kind, count }], played: order.slice(0, turn) };
             const { ready, next } = overview(deck, game);
             deck.forEach((_, i) => {
               const at = wonAt.get(i)!;
@@ -159,4 +161,36 @@ test("results match games replayed song by song on paper, for every grid and goa
     }
   }
   assert.ok(compared > 5000, String(compared));
+});
+
+const ROW: Goal = { kind: "row", count: 1 }, COLUMN: Goal = { kind: "column", count: 1 };
+const TWO: Goal = { kind: "any", count: 2 }, FULL: Goal = { kind: "full", count: 1 };
+
+test("with several goals on, every way the card wins is offered, earliest first", () => {
+  // d e completes row 1 at 2, b g completes column 1 at 4, which also makes two lines
+  const c = checkCard(cards, play(["d", "e", "b", "g"], ROW, COLUMN, TWO, FULL), 0);
+  assert.deepEqual(c.wins.map(w => [w.goal, w.lines.map(l => `${l.kind} ${l.index}`), w.at]),
+    [[ROW, ["row 1"], 2], [COLUMN, ["column 1"], 4], [TWO, ["row 1", "column 1"], 4]]);
+  assert.deepEqual([c.ok, c.at], [true, 2]);
+});
+
+test("the nearest goal is the one that names what is missing", () => {
+  const c = checkCard(cards, play(["b", "f"], ROW, COLUMN, FULL), 0);
+  assert.deepEqual([c.ok, c.goal, c.missing], [false, COLUMN, ["g"]]);
+});
+
+test("validating one goal leaves the others open", () => {
+  const before = play(["d", "e", "b", "g"], ROW, COLUMN, TWO);
+  const g = claimFor(cards, before, 0, ROW, [row(1)]);
+  assert.deepEqual(checkCard(cards, g, 0).wins.map(w => w.goal), [COLUMN, TWO]);
+  assert.equal(claimFor(cards, g, 0, ROW, [row(1)]), g);
+  assert.equal(claimFor(cards, g, 0, FULL, []), g, "a goal that is not on");
+});
+
+test("a card is announced for whichever goal comes first, and nothing is when no goal is on", () => {
+  const o = overview(cards, play(["d", "e"], COLUMN, FULL, ROW));
+  assert.deepEqual(o.ready, [{ card: 0, at: 2 }]);
+  const none = { ...play(["d", "e"]), goals: [] };
+  assert.deepEqual(overview(cards, none), { ready: [], next: [], near: [] });
+  assert.deepEqual([checkCard(cards, none, 0).ok, checkCard(cards, none, 0).goal], [false, null]);
 });

@@ -11,6 +11,8 @@ lecture des extraits, suivi et vérification. Reprend et généralise `../noel/b
   `http://127.0.0.1` (erreur 150 pour toute vidéo) : développer et tester sur `http://localhost`.
 - L'état d'une partie vit dans `sessionStorage` : il survit à un rafraîchissement, pas à la fermeture de l'onglet.
 - Les JSON importés viennent d'inconnus : toujours passer par `parsePack`, jamais de `innerHTML` avec leur contenu.
+- Format JSON version 2 : `goals` (plusieurs façons de gagner) et `whole` (chansons entières). La version 1 est convertie par `parsePack`.
+- YouTube bloque les sauts loin dans une vidéo quand Chrome est piloté par un script : tester ce point dans un navigateur normal.
 - Les cartes sont figées dans le JSON : des cartes imprimées doivent rester valables.
 
 ## Architecture

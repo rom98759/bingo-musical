@@ -6,7 +6,7 @@ export function helpBox(): void {
     h("h2", {}, "Comment ça marche"),
     ...part("Jouer",
       "1. Liste : ajoute tes titres, avec un lien YouTube ou des fichiers MP3. 2. Cartes : choisis la grille et le thème, puis imprime. 3. Partie : lance les extraits et vérifie les cartes.",
-      "Quand quelqu'un crie BINGO, clique sur le numéro de sa carte. L'outil dit OK ou pas OK ; « Valider » verrouille la ligne pour qu'elle ne serve pas deux fois.",
+      "Quand quelqu'un crie BINGO, clique sur le numéro de sa carte. Les dessins choisissent ce qui gagne, tu peux en allumer plusieurs. « Valider » verrouille la ligne pour qu'elle ne serve pas deux fois.",
       "Au clavier : Espace pour le titre suivant, R pour rejouer, S pour arrêter."),
     ...part("Garder et partager",
       "Rien n'est envoyé ni gardé en ligne. Ta liste et ta partie restent dans cet onglet et disparaissent quand tu le fermes : enregistre le fichier pour les retrouver ou les envoyer à quelqu'un.",

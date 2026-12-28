@@ -7,10 +7,10 @@ const songs = Array.from({ length: 9 }, (_, i) => ({
   id: `s${i + 1}`, title: `Titre ${i + 1}`, artist: "Artiste", source: "youtube", ref: `ref${i + 1}`, start: i,
 }));
 const pack = (over: Partial<Pack> = {}): Pack => ({
-  title: "Années 80", theme: "neutre", custom: { word: "", free: "", color: "" }, grid: { size: 3, free: true }, clip: 15, songs,
+  title: "Années 80", theme: "neutre", custom: { word: "", free: "", color: "" }, grid: { size: 3, free: true }, clip: 15, whole: false, songs,
   cards: [["s1", "s2", "s3", "s4", null, "s5", "s6", "s7", "s8"]], ...over,
 });
-const game = { order: songs.map(s => s.id), played: ["s2"], goal: { kind: "any" as const, count: 1 }, names: ["Zoé"], out: [0],
+const game = { order: songs.map(s => s.id), played: ["s2"], goals: [{ kind: "row" as const, count: 1 }, { kind: "full" as const, count: 1 }], names: ["Zoé"], out: [0],
   claims: [{ card: 0, goal: { kind: "row" as const, count: 1 }, lines: [{ kind: "row" as const, index: 2 }], at: 1 }] };
 const raw = (change: (o: any) => void) => {
   const o = JSON.parse(serializePack(pack({ game })));
@@ -58,7 +58,7 @@ const refused: [string, string, RegExp][] = [
   ["broken JSON", "{oops", /pas un fichier JSON/],
   ["another JSON file", '{"a":1}', /pas une liste de bingo musical/],
   ["null", "null", /pas une liste de bingo musical/],
-  ["newer format", raw(o => { o.version = 2; }), /version plus récente/],
+  ["newer format", raw(o => { o.version = 3; }), /version plus récente/],
   ["missing title", raw(o => { delete o.songs[2].title; }), /Chanson 3 : titre/],
   ["duplicate song id", raw(o => { o.songs[1].id = "s1"; }), /Chanson 2 : identifiant/],
   ["negative start", raw(o => { o.songs[0].start = -1; }), /Chanson 1 : début/],
@@ -73,8 +73,10 @@ const refused: [string, string, RegExp][] = [
   ["card without its free centre", raw(o => { o.cards[0][4] = "s9"; }), /Carte 1/],
   ["game playing an unknown song", raw(o => { o.game.played = ["nope"]; }), /[Pp]artie/],
   ["game missing a song in its order", raw(o => { o.game.order.pop(); }), /[Pp]artie/],
-  ["prototype name as goal", raw(o => { o.game.goal.kind = "constructor"; }), /[Pp]artie/],
-  ["game asking for too many lines", raw(o => { o.game.goal.count = 9; }), /[Pp]artie/],
+  ["prototype name as goal", raw(o => { o.game.goals[0].kind = "constructor"; }), /[Pp]artie/],
+  ["same goal twice", raw(o => { o.game.goals[1] = o.game.goals[0]; }), /[Pp]artie/],
+  ["whole songs not a yes or no", raw(o => { o.whole = 1; }), /[Dd]urée/],
+  ["game asking for too many lines", raw(o => { o.game.goals[0].count = 9; }), /[Pp]artie/],
   ["claim on a card that does not exist", raw(o => { o.game.claims[0].card = 5; }), /[Pp]artie/],
   ["claim on a line outside the grid", raw(o => { o.game.claims[0].lines[0].index = 3; }), /[Pp]artie/],
   ["claim without its lines", raw(o => { o.game.claims[0].lines = []; }), /[Pp]artie/],
@@ -90,4 +92,17 @@ test("refuses a huge file before parsing it", () => {
 test("a very broken file does not flood the user with errors", () => {
   const r = parsePack(raw(o => { for (const s of o.songs) { s.title = ""; s.start = "x"; } }));
   assert.ok(!r.ok && r.errors.length <= 10);
+});
+
+test("a file from the first version keeps its game, its single goal becoming the matching ones", () => {
+  const lines = ["row", "column", "diagonal"].map(kind => ({ kind, count: 1 }));
+  for (const [old, goals] of [
+    [{ kind: "any", count: 1 }, lines], [{ kind: "any", count: 3 }, [{ kind: "any", count: 3 }]],
+    [{ kind: "row", count: 1 }, [lines[0]]], [{ kind: "column", count: 2 }, [{ kind: "any", count: 2 }]],
+    [{ kind: "full", count: 1 }, [{ kind: "full", count: 1 }]],
+  ] as const) {
+    const r = parsePack(raw(o => { o.version = 1; delete o.whole; delete o.game.goals; o.game.goal = old; }));
+    assert.ok(r.ok, JSON.stringify(old));
+    assert.deepEqual([r.pack.whole, r.pack.game?.goals, r.pack.game?.played], [false, goals, ["s2"]]);
+  }
 });

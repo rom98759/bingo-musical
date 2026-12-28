@@ -23,13 +23,23 @@ Source de vérité visuelle. Toute valeur ci-dessous devient une variable CSS ; 
 
 ## Vérification d'une carte (obligatoire)
 - L'outil constate (OK / pas OK), l'animateur décide. Aucun jugement du type « trop tard ».
-- Ligne, colonne, diagonale et carte pleine toujours affichées ensemble, quel que soit le mode.
-- Modes : tout, ligne, colonne, diagonale, carte pleine ; de 1 à 4 lignes.
+- Toutes les lignes complètes et le compte de la carte sont toujours écrits sous la carte, quels que soient les dessins allumés.
+- Façons de gagner, combinables : ligne, colonne, diagonale, 2, 3 ou 4 lignes, carte pleine.
 - « Valider » verrouille la ligne pour cette carte ; « Retirer » annule une erreur. Une ligne validée seule
   compte encore dans la manche à 2 lignes.
 - Toujours une icône et une phrase, jamais la couleur seule. Titre manquant nommé et entouré en pointillés.
 - Titres passés numérotés dans leur ordre ; chaque case dit quand son titre est passé.
 - Suivi visible sans clic : déjà gagné, prochaines à gagner, la partie en chiffres.
+
+## Écran Partie simplifié (2026-12-28)
+- Retour : « un utilisateur qui ne veut pas comprendre mais juste utiliser ». Titres joués et à venir confondus,
+  liste à déplier, temps invisibles, réglages au pas de 1 s, mode de victoire pénible à combiner.
+- Maquette `design/04-partie-simple.html` : gardé **A** (« parfait »), non retenu : B, une seule liste et aucun réglage.
+- Deux listes toujours ouvertes : « À venir » (prochain surligné, flèche) et « Déjà joués » (en cours en plein).
+- « Qu'est-ce qui gagne ? » : des dessins qu'on allume, autant qu'on veut, et la phrase « On gagne avec : … ».
+- Extrait : clic dans la barre de la chanson, ou temps tapé, ou « Mettre à 0 » ; durée tapée ou chansons entières.
+  Tout changement de début s'entend aussitôt. Même bloc dans Liste et Partie.
+- L'écran de Romain fait 694 px de haut : lecteur et réglages doivent y tenir sans défiler.
 
 ## Exceptions assumées
 - Le vert sert à l'action principale et aux cartes gagnantes, comme dans le rendu A choisi.

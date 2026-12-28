@@ -4,6 +4,18 @@ export interface Line extends LineRef {
   cells: number[];
 }
 
+/** The goals a host can switch on, in the order shown. */
+export const CHOICES: readonly Goal[] = [
+  { kind: "row", count: 1 }, { kind: "column", count: 1 }, { kind: "diagonal", count: 1 },
+  { kind: "any", count: 2 }, { kind: "any", count: 3 }, { kind: "any", count: 4 }, { kind: "full", count: 1 },
+];
+
+export const sameGoal = (a: Goal, b: Goal): boolean => a.kind === b.kind && a.count === b.count;
+
+export function toggleGoal(goals: readonly Goal[], goal: Goal): Goal[] {
+  return CHOICES.filter(c => goals.some(g => sameGoal(g, c)) !== sameGoal(c, goal));
+}
+
 const cache = new Map<number, Line[]>();
 
 /** Rows, then columns, then the two diagonals. */

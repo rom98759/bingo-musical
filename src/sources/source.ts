@@ -19,6 +19,8 @@ export interface Player {
   setVolume(volume: number): void;
   /** Seconds in the recording, null whenever the asked song is not audible (loading, ad, pause). */
   position(): number | null;
+  /** Length of the recording in seconds, null until it is known. */
+  length(): number | null;
 }
 
 /** A place music comes from. To add one: write it in its own file and list it in index.ts. */

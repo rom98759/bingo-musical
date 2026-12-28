@@ -1,14 +1,16 @@
-import { parseLines, songFromFile, UNTITLED } from "../app/lines.ts";
+import { parseLines, songFromFile } from "../app/lines.ts";
 import { addSongs, editPack, editSong, removeSong, type AppState } from "../app/state.ts";
 import { cardsUsing } from "../engine/cards.ts";
 import { LIMITS } from "../pack/pack.ts";
 import type { Card, Song } from "../pack/types.ts";
-import { matchInput, sourceOf } from "../sources/index.ts";
+import { matchInput } from "../sources/index.ts";
 import { mp3Library } from "../sources/mp3.ts";
 import type { App, Screen } from "./app.ts";
 import { confirmBox, fill, h, icon, pickFiles } from "./dom.ts";
 import { createMedia } from "./media.ts";
-import { clock, parseClock, plural } from "./text.ts";
+import { clipSeconds, createClipPanel } from "./clip.ts";
+import { clipTimes, songProblem, syncRows } from "./songs.ts";
+import { plural } from "./text.ts";
 
 const musicText = (s: Song) => (s.source === "youtube" && s.ref ? `https://youtu.be/${s.ref}` : s.ref);
 
@@ -19,12 +21,14 @@ export function listScreen(app: App): Screen {
 
   const message = h("p", { class: "message", role: "status" });
   const say = (text: string) => { message.textContent = text; };
-  const bar = h("i");
   const media = createMedia({
-    progress: share => { bar.style.transform = `scaleX(${share})`; },
+    progress: p => clip.progress(p),
+    end: () => clip.progress(null),
     start: () => say(""),
     error: (_song, text) => say(text),
   });
+
+  const clip = createClipPanel(app, { song: () => current(), play: () => listen(), setDuration: s => media.clip.setDuration(s) });
 
   const title = h("input", { id: "pack-title", maxLength: LIMITS.text, onchange: () => app.change(s => editPack(s, { title: title.value.trim() || "Mon bingo musical" })) });
   const need = h("p", { class: "t2" });
@@ -60,25 +64,12 @@ export function listScreen(app: App): Screen {
     if (!value) patch({ ref: "" });
     else if (found) patch({ source: found.source, ref: found.ref, ...(found.start ? { start: found.start } : {}) });
   } });
-  const start = field("song-start", "Début de l'extrait", { inputMode: "numeric", placeholder: "0:30", onchange: () => {
-    const value = parseClock(start.input.value);
-    const ok = value !== null && value <= LIMITS.start;
-    start.error.textContent = ok ? "" : "Écris le temps comme 1:05, ou un nombre de secondes.";
-    if (ok) patch({ start: value });
-  } });
-
-  const nudge = (by: number) => {
-    const song = current();
-    if (!song) return;
-    patch({ start: Math.max(0, song.start + by) });
-    listen();
-  };
   const listen = () => {
     const song = current();
     if (!song || !app.state) return;
     say("");
-    bar.style.transform = "scaleX(0)";
-    media.clip.play(song, app.state.pack.clip);
+    clip.progress(null);
+    media.clip.play(song, clipSeconds(app.state));
     media.show(song);
   };
   const remove = async () => {
@@ -93,13 +84,12 @@ export function listScreen(app: App): Screen {
 
   const empty = h("p", { class: "t2 empty" }, "Choisis un titre dans la liste pour l'écouter ou le modifier.");
   const form = h("div", { class: "detail" },
-    media.el, h("div", { class: "bar" }, bar),
+    media.el, clip.time,
     h("div", { class: "row" },
       h("button", { class: "grow", onclick: listen }, icon("play"), "Écouter l'extrait"),
-      h("button", { onclick: () => media.clip.stop() }, icon("stop"), "Arrêter")),
+      h("button", { onclick: () => { media.clip.stop(); clip.progress(null); } }, icon("stop"), "Arrêter")),
+    clip.el,
     name.el, artist.el, music.el,
-    h("div", { class: "row bottom" }, start.el,
-      h("button", { onclick: () => nudge(-1) }, "− 1 s"), h("button", { onclick: () => nudge(1) }, "+ 1 s")),
     h("button", { class: "ter danger-text", onclick: remove }, icon("cross"), "Supprimer ce titre"));
 
   const add = (count: number, change: (s: AppState) => AppState) => {
@@ -155,7 +145,7 @@ export function listScreen(app: App): Screen {
       selected = null;
       say("");
     },
-    update({ pack }) {
+    update({ pack, game }) {
       if (!pack.songs.some(s => s.id === selected)) selected = null;
       if (document.activeElement !== title) title.value = pack.title;
       const wanted = pack.grid.size ** 2 - (pack.grid.free ? 1 : 0);
@@ -163,36 +153,25 @@ export function listScreen(app: App): Screen {
       need.textContent = missing > 0
         ? `${plural(pack.songs.length, "titre")}. Il en faut encore ${missing} pour une grille ${pack.grid.size}×${pack.grid.size}.`
         : `${plural(pack.songs.length, "titre")}, assez pour une grille ${pack.grid.size}×${pack.grid.size}.`;
-      // Only rows that differ are rebuilt: leaving a field redraws the list in the middle of a click
-      while (rows.children.length > pack.songs.length) rows.lastElementChild!.remove();
-      pack.songs.forEach((s, i) => {
-        if (!rows.children[i]) rows.append(h("li", {}, h("button", { onclick: () => choose(i) })));
-        const b = rows.children[i]!.firstElementChild as HTMLButtonElement;
-        b.setAttribute("aria-pressed", String(s.id === selected));
-        const problem = !s.ref ? "sans musique" : sourceOf(s.source)?.missing?.(s.ref) ? "fichier à choisir" : "";
-        const content = JSON.stringify([s.title, s.artist, problem || clock(s.start)]);
-        if (b.dataset.content === content) return;
-        b.dataset.content = content;
-        fill(b, h("b", {}, i + 1),
-          h("span", { class: s.title === UNTITLED ? "todo" : "" }, s.title, h("small", {}, s.artist)),
-          problem ? h("em", {}, icon("warn"), problem) : h("time", {}, clock(s.start)));
-      });
+      syncRows(rows, pack.songs.map((song, i) => ({
+        song, label: String(i + 1), time: clipTimes(song, pack), problem: songProblem(song), pressed: song.id === selected,
+      })), choose);
+      clip.update({ pack, game });
       const song = pack.songs.find(s => s.id === selected);
       form.hidden = !song;
       empty.hidden = Boolean(song);
       if (!song) return;
-      for (const [f, value] of [[name, song.title], [artist, song.artist], [music, musicText(song)], [start, clock(song.start)]] as const) {
+      for (const [f, value] of [[name, song.title], [artist, song.artist], [music, musicText(song)]] as const) {
         if (document.activeElement !== f.input) { f.input.value = value; f.error.textContent = ""; }
       }
     },
   };
-  function choose(i: number): void {
-    const song = app.state?.pack.songs[i];
-    if (!song) return;
-    selected = song.id;
+  function choose(id: string): void {
+    selected = id;
     say("");
     media.clip.stop();
-    media.show(song);
+    media.show(current());
+    clip.progress(null);
     refresh();
   }
   /** Redraws without touching the list, for what only concerns this screen. */
