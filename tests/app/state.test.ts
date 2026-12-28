@@ -38,11 +38,11 @@ test("removing a song shown on cards removes the cards, an unused one does not",
   assert.equal(removeSong(more, more.pack.songs.at(-1)!.id).pack.cards.length, 10);
 });
 
-test("changing the grid drops cards of the old shape and an impossible goal", () => {
+test("changing the grid drops cards of the old shape and keeps what wins", () => {
   const s = ready();
-  const four = { ...s, game: { ...s.game, goal: { kind: "row" as const, count: 4 } } };
+  const four = { ...s, game: { ...s.game, goals: [{ kind: "any" as const, count: 4 }] } };
   const t = setGrid(four, { size: 3, free: true });
-  assert.deepEqual([t.pack.cards.length, t.game.goal], [0, { kind: "any", count: 1 }]);
+  assert.deepEqual([t.pack.cards.length, t.game.goals], [0, [{ kind: "any", count: 4 }]]);
   assert.equal(setGrid(s, { size: 4, free: true }).pack.grid.free, false);
   assert.equal(setGrid(s, s.pack.grid), s);
 });

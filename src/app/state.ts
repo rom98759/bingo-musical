@@ -1,6 +1,5 @@
 import { cardsUsing, generateCards } from "../engine/cards.ts";
-import { FIRST_GOAL, newGame, syncGame } from "../engine/game.ts";
-import { maxCount } from "../engine/goals.ts";
+import { newGame, syncGame } from "../engine/game.ts";
 import { LIMITS, parsePack, serializePack } from "../pack/pack.ts";
 import type { GameState, Grid, Pack, Song } from "../pack/types.ts";
 import type { SongDraft } from "./lines.ts";
@@ -20,14 +19,12 @@ export function fromPack({ game, ...pack }: Pack): AppState {
 export function emptyState(): AppState {
   return fromPack({
     title: "Mon bingo musical", theme: "neutre", custom: { word: "", free: "", color: "" },
-    grid: { size: 5, free: true }, clip: 15, songs: [], cards: [],
+    grid: { size: 5, free: true }, clip: 15, whole: false, songs: [], cards: [],
   });
 }
 
 function withPack({ game }: AppState, pack: Pack): AppState {
-  const synced = syncGame(game, ids(pack), pack.cards.length);
-  const possible = game.goal.count <= maxCount(game.goal.kind, pack.grid.size);
-  return { pack, game: possible ? synced : { ...synced, goal: FIRST_GOAL } };
+  return { pack, game: syncGame(game, ids(pack), pack.cards.length) };
 }
 
 export function editPack(state: AppState, patch: Partial<Omit<Pack, "songs" | "cards" | "grid" | "game">>): AppState {

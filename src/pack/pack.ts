@@ -1,12 +1,12 @@
-import { maxCount } from "../engine/goals.ts";
+import { CHOICES, maxCount, sameGoal } from "../engine/goals.ts";
 import type { Card, Claim, Custom, GameState, Goal, GoalKind, Grid, GridSize, LineRef, Pack, Song } from "./types.ts";
 
 const FORMAT = "bingo-musical";
-const VERSION = 1;
+const VERSION = 2;
 
 export const LIMITS = {
   file: 2_000_000, text: 120, ref: 300, id: 40, name: 30,
-  songs: 500, cards: 500, claims: 5000, start: 6 * 3600, clipMin: 3, clipMax: 60, errors: 10,
+  songs: 500, cards: 500, claims: 5000, start: 6 * 3600, clipMin: 3, clipMax: 600, errors: 10,
 };
 export const SIZES: readonly GridSize[] = [3, 4, 5];
 export const GOAL_KINDS: readonly GoalKind[] = ["any", "row", "column", "diagonal", "full"];
@@ -48,7 +48,8 @@ export function parsePack(text: string): ParseResult {
 
   check(isText(raw.title, LIMITS.text), "Titre de la liste invalide.");
   check(isText(raw.theme, LIMITS.id), "Thème invalide.");
-  check(isNumber(raw.clip, LIMITS.clipMin, LIMITS.clipMax), "Durée des extraits invalide (3 à 60 secondes).");
+  check(isNumber(raw.clip, LIMITS.clipMin, LIMITS.clipMax), "Durée des extraits invalide (3 à 600 secondes).");
+  check(raw.whole === undefined || typeof raw.whole === "boolean", "Durée des chansons entières invalide.");
   const custom = readCustom(raw.custom);
   check(custom !== null, "Personnalisation des cartes invalide.");
   const grid = readGrid(raw.grid);
@@ -63,7 +64,7 @@ export function parsePack(text: string): ParseResult {
 
   if (errors.length || !grid || !custom) return { ok: false, errors: errors.slice(0, LIMITS.errors) };
   const pack: Pack = {
-    title: raw.title as string, theme: raw.theme as string, custom, grid, clip: raw.clip as number, songs, cards,
+    title: raw.title as string, theme: raw.theme as string, custom, grid, clip: raw.clip as number, whole: raw.whole === true, songs, cards,
   };
   if (game) pack.game = game;
   return { ok: true, pack };
@@ -137,6 +138,20 @@ function readGoal(v: unknown, size: GridSize): Goal | null {
   return { kind, count: v.count };
 }
 
+/** The first version had one goal, where "any" with one line meant a row, a column or a diagonal. */
+function fromSingle(goal: Goal | null): Goal[] | null {
+  if (!goal) return null;
+  if (goal.kind === "full" || (goal.count === 1 && goal.kind !== "any")) return [goal];
+  return CHOICES.filter(c => c.kind !== "full" && c.count === goal.count);
+}
+
+function readGoals(v: unknown, size: GridSize): Goal[] | null {
+  if (!Array.isArray(v) || v.length > CHOICES.length) return null;
+  const goals = v.map(g => readGoal(g, size));
+  const on = CHOICES.filter(c => goals.some(g => g && sameGoal(g, c)));
+  return on.length === v.length ? on : null;
+}
+
 function readClaim(v: unknown, cardCount: number, songCount: number, size: GridSize): Claim | null {
   if (!isObject(v) || !isIndex(v.card, cardCount) || !isIndex(v.at, songCount + 1) || !Array.isArray(v.lines)) return null;
   const goal = readGoal(v.goal, size);
@@ -153,12 +168,12 @@ function readGame(v: unknown, ids: Set<string>, cardCount: number, size: GridSiz
   const { order, played, names, out } = v;
   const songList = (l: unknown): l is string[] =>
     Array.isArray(l) && new Set(l).size === l.length && l.every(id => ids.has(id));
-  const goal = readGoal(v.goal, size);
-  if (!goal || !songList(order) || order.length !== ids.size || !songList(played)) return null;
+  const goals = v.goals === undefined ? fromSingle(readGoal(v.goal, size)) : readGoals(v.goals, size);
+  if (!goals || !songList(order) || order.length !== ids.size || !songList(played)) return null;
   if (!Array.isArray(names) || names.length !== cardCount || !names.every(n => isText(n, LIMITS.name))) return null;
   if (!Array.isArray(out) || new Set(out).size !== out.length || !out.every(i => isIndex(i, cardCount))) return null;
   if (!Array.isArray(v.claims) || v.claims.length > LIMITS.claims) return null;
   const claims = v.claims.flatMap(c => readClaim(c, cardCount, ids.size, size) ?? []);
   if (claims.length !== v.claims.length) return null;
-  return { order: [...order], played: [...played], goal, claims, names: [...names], out: [...out] };
+  return { order: [...order], played: [...played], goals, claims, names: [...names], out: [...out] };
 }

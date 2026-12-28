@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ClipPlayer } from "../../src/sources/clip.ts";
+import { ClipPlayer, type Progress } from "../../src/sources/clip.ts";
 import type { Player, PlayerEvents, Source } from "../../src/sources/source.ts";
 
 const song = (over = {}) => ({ id: "s1", title: "T", artist: "", source: "fake", ref: "r1", start: 10, ...over });
@@ -9,12 +9,14 @@ const song = (over = {}) => ({ id: "s1", title: "T", artist: "", source: "fake",
 function setup(over: Partial<Source> = {}) {
   const log: string[] = [];
   let events!: PlayerEvents;
-  const rec = { at: null as number | null, volume: 1 };
+  const rec = { at: null as number | null, volume: 1, length: null as number | null };
+  const heard: Progress[] = [];
   const player: Player = {
     play: (ref, start) => { log.push(`play ${ref} ${start}`); },
     stop: () => { log.push("stop"); rec.at = null; },
     setVolume: v => { rec.volume = v; },
     position: () => rec.at,
+    length: () => rec.length,
   };
   const source: Source = {
     id: "fake", label: "Fake", match: () => null, unavailable: () => null,
@@ -25,11 +27,11 @@ function setup(over: Partial<Source> = {}) {
     env: () => ({ protocol: "https:", hostname: "bingo.example", online: true }),
     sourceOf: id => (id === "fake" ? source : undefined),
     onStart: s => log.push(`started ${s.id}`),
-    onProgress: () => {},
+    onProgress: p => heard.push(p),
     onEnd: s => log.push(`ended ${s.id}`),
     onError: (s, m) => log.push(`error ${s.id} ${m}`),
   });
-  return { clip, log, rec, events: () => events };
+  return { clip, log, rec, heard, events: () => events };
 }
 
 test("a song counts as started only once it is heard, and the clip stops on time", () => {
@@ -104,4 +106,44 @@ test("changing source stops the previous player", () => {
   clip.play(song(), 15);
   clip.play(song({ id: "s2", ref: "" }), 15);
   assert.ok(log.includes("stop"));
+});
+
+test("progress tells the time heard, the time to hear and the length of the recording", () => {
+  const { clip, rec, heard } = setup();
+  clip.play(song(), 15);
+  rec.at = 13; clip.tick();
+  assert.deepEqual(heard.at(-1), { elapsed: 3, total: 15, length: null });
+  rec.length = 20; clip.tick();
+  assert.deepEqual(heard.at(-1), { elapsed: 3, total: 10, length: 20 });
+});
+
+test("a whole song plays from its start to the end of the recording", () => {
+  const { clip, log, rec, heard } = setup();
+  clip.play(song(), Infinity);
+  rec.at = 11; clip.tick();
+  assert.deepEqual(heard.at(-1), { elapsed: 1, total: null, length: null });
+  rec.length = 200; rec.at = 150; clip.tick();
+  assert.equal(log.at(-1), "started s1");
+  rec.at = 200; clip.tick();
+  assert.equal(log.at(-1), "ended s1");
+});
+
+test("a start beyond a known length is refused before the song counts", () => {
+  const { clip, log, rec } = setup();
+  clip.play(song(), 15);
+  rec.length = 9; rec.at = 9; clip.tick();
+  assert.match(log.at(-1) ?? "", /error s1 .*début/);
+  assert.ok(!log.includes("started s1"));
+});
+
+test("the duration can change while the song plays", () => {
+  const { clip, log, rec } = setup();
+  clip.play(song(), 15);
+  rec.at = 24.5; clip.tick();
+  clip.setDuration(30);
+  assert.equal(rec.volume, 1);
+  rec.at = 30; clip.tick();
+  assert.equal(log.at(-1), "started s1");
+  rec.at = 40; clip.tick();
+  assert.equal(log.at(-1), "ended s1");
 });

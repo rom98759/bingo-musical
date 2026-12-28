@@ -1,11 +1,11 @@
 import type { Song } from "../pack/types.ts";
-import { ClipPlayer } from "../sources/clip.ts";
+import { ClipPlayer, type Progress } from "../sources/clip.ts";
 import { sourceOf } from "../sources/index.ts";
 import { fill, h, icon } from "./dom.ts";
 
 export interface MediaEvents {
   start?(song: Song): void;
-  progress(share: number): void;
+  progress(progress: Progress): void;
   end?(song: Song): void;
   error(song: Song, message: string): void;
 }

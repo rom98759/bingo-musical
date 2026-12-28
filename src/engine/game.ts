@@ -1,10 +1,12 @@
 import type { GameState, Goal } from "../pack/types.ts";
 import { shuffled } from "./cards.ts";
+import { CHOICES } from "./goals.ts";
 
-export const FIRST_GOAL: Goal = { kind: "any", count: 1 };
+/** One line, whichever way it goes. */
+export const FIRST_GOALS: Goal[] = CHOICES.filter(g => g.kind !== "full" && g.count === 1);
 
 export function newGame(songIds: readonly string[], cardCount: number): GameState {
-  return { order: [...songIds], played: [], goal: FIRST_GOAL, claims: [], names: Array(cardCount).fill(""), out: [] };
+  return { order: [...songIds], played: [], goals: FIRST_GOALS, claims: [], names: Array(cardCount).fill(""), out: [] };
 }
 
 export function markPlayed(game: GameState, id: string): GameState {
@@ -22,7 +24,7 @@ export function nextSong(game: GameState, skipped: ReadonlySet<string> = new Set
 
 /** Same players, no song played, nothing won. The order is drawn again only when a random source is given. */
 export function restart(game: GameState, random?: () => number): GameState {
-  return { ...game, order: random ? shuffled(game.order, random) : game.order, played: [], goal: FIRST_GOAL, claims: [] };
+  return { ...game, order: random ? shuffled(game.order, random) : game.order, played: [], goals: FIRST_GOALS, claims: [] };
 }
 
 export function toggleOut(game: GameState, card: number): GameState {

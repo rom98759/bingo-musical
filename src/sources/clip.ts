@@ -3,6 +3,17 @@ import type { Env, Player, Source } from "./source.ts";
 
 const FADE = 1.2;
 
+const TOO_LATE = "Le début choisi dépasse la fin du morceau.";
+
+/** In seconds. */
+export interface Progress {
+  elapsed: number;
+  /** Time to hear in all, null while the end of a whole song is unknown. */
+  total: number | null;
+  /** Length of the recording, null until the source tells. */
+  length: number | null;
+}
+
 export interface ClipOptions {
   /** Where a source shows its player, one place per source. */
   host(sourceId: string): HTMLElement;
@@ -10,8 +21,7 @@ export interface ClipOptions {
   sourceOf(id: string): Source | undefined;
   /** The song is really heard: the moment it counts as played. */
   onStart(song: Song): void;
-  /** Share of the clip already heard, 0 to 1. */
-  onProgress(share: number): void;
+  onProgress(progress: Progress): void;
   onEnd(song: Song): void;
   onError(song: Song, message: string): void;
 }
@@ -29,6 +39,7 @@ export class ClipPlayer {
     this.#o = options;
   }
 
+  /** `duration` in seconds, Infinity to go to the end of the song. */
   play(song: Song, duration: number): void {
     this.stop();
     const source = this.#o.sourceOf(song.source);
@@ -55,6 +66,12 @@ export class ClipPlayer {
     player.play(song.ref, song.start);
   }
 
+  /** For the song being played, which goes on. */
+  setDuration(duration: number): void {
+    this.#duration = duration;
+    if (this.#song) this.#player?.setVolume(1);
+  }
+
   stop(): void {
     if (this.#song) this.#player?.stop();
     this.#song = null;
@@ -65,13 +82,19 @@ export class ClipPlayer {
     const song = this.#song;
     const position = this.#player?.position() ?? null;
     if (!song || position === null) return;
+    const length = this.#player?.length() ?? null;
+    if (length !== null && song.start >= length) {
+      this.#fail(song.source, TOO_LATE);
+      return;
+    }
     if (!this.#started) {
       this.#started = true;
       this.#o.onStart(song);
     }
     const elapsed = Math.max(0, position - song.start);
-    const left = this.#duration - elapsed;
-    this.#o.onProgress(Math.min(1, elapsed / this.#duration));
+    const total = Math.min(this.#duration, (length ?? Infinity) - song.start);
+    const left = total - elapsed;
+    this.#o.onProgress({ elapsed: Math.min(elapsed, total), total: total === Infinity ? null : total, length });
     if (left <= 0) this.#finish(song);
     else if (left < FADE) this.#player?.setVolume(left / FADE);
   }
@@ -85,7 +108,7 @@ export class ClipPlayer {
     const song = this.#song;
     if (song?.source !== sourceId) return;
     if (this.#started) this.#finish(song);
-    else this.#fail(sourceId, "Le début choisi dépasse la fin du morceau.");
+    else this.#fail(sourceId, TOO_LATE);
   }
 
   #fail(sourceId: string, message: string): void {

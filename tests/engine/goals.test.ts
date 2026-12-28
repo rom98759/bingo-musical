@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { closest, linesOf, maxCount, winAt } from "../../src/engine/goals.ts";
+import { CHOICES, closest, linesOf, toggleGoal, maxCount, winAt } from "../../src/engine/goals.ts";
 import type { Goal } from "../../src/pack/types.ts";
 import { parsePack } from "../../src/pack/pack.ts";
 
@@ -78,3 +78,10 @@ test("the number of lines offered fits the grid", () => {
 });
 
 test("a 4x4 card has 10 lines", () => assert.equal(linesOf(4).length, 10));
+
+test("goals are switched on and off one by one, and stay in the order shown", () => {
+  const on = toggleGoal(toggleGoal([goal("row")], goal("full")), goal("column"));
+  assert.deepEqual(on, [goal("row"), goal("column"), goal("full")]);
+  assert.deepEqual(toggleGoal(on, goal("column")), [goal("row"), goal("full")]);
+  assert.equal(CHOICES.length, 7);
+});

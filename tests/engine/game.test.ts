@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { markPlayed, newGame, nextSong, restart, syncGame, toggleOut, unmark } from "../../src/engine/game.ts";
+import { FIRST_GOALS, markPlayed, newGame, nextSong, restart, syncGame, toggleOut, unmark } from "../../src/engine/game.ts";
 import { seeded } from "./random.ts";
 
 const ids = ["a", "b", "c", "d", "e", "f", "g", "h", "x"];
@@ -22,9 +22,9 @@ test("unmark takes a song back so that it comes again", () => {
 });
 
 test("restart clears the songs but keeps players and absent cards", () => {
-  const before = { ...toggleOut(playAll(["a"]), 1), goal: { kind: "full" as const, count: 1 }, claims: [claim(0)], names: ["Zoé", "", ""] };
+  const before = { ...toggleOut(playAll(["a"]), 1), goals: [{ kind: "full" as const, count: 1 }], claims: [claim(0)], names: ["Zoé", "", ""] };
   const kept = restart(before);
-  assert.deepEqual([kept.played, kept.goal, kept.claims, kept.names, kept.out], [[], { kind: "any", count: 1 }, [], ["Zoé", "", ""], [1]]);
+  assert.deepEqual([kept.played, kept.goals, kept.claims, kept.names, kept.out], [[], FIRST_GOALS, [], ["Zoé", "", ""], [1]]);
   assert.deepEqual(kept.order, ids);
   const mixed = restart(before, seeded(3));
   assert.notDeepEqual(mixed.order, ids);
