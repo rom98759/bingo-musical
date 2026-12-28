@@ -15,13 +15,19 @@ Source de vérité visuelle. Toute valeur ci-dessous devient une variable CSS ; 
   C Appli de musique, D Panneau de loto, E Affiche de bal.
 - Retour : « ne pas oublier les différents checks gagnant, l'ordre et le calcul si c'est vraiment gagnant ».
 - Ingrédients et mise en page : ceux de A, repris tels quels.
-- Assemblage (`design/02-partie.html`) : en attente de validation.
+- Assemblage (`design/02-partie.html`) : « pour l'écran c'est parfait mais ajoutez ce que j'ai dit » : validation
+  d'une ligne, modes au choix, prochaine carte à gagner, déjà gagné, chiffres. Ajoutés.
+- Cartes imprimées (`design/03-cartes.html`) : style 1 Économe en encre ou 2 Décorée, à choisir.
 
 ## Vérification d'une carte (obligatoire)
-- Ligne, colonne, diagonale et carte pleine toujours affichées ensemble, quel que soit l'objectif.
-- Verdicts : valable (première), valable à égalité, complète mais trop tard, pas de BINGO, carte pas en jeu.
-  Chacun a son icône et sa phrase : jamais la couleur seule.
-- Titres passés numérotés dans leur ordre de passage ; titre manquant nommé et entouré en pointillés.
+- L'outil constate (OK / pas OK), l'animateur décide. Aucun jugement du type « trop tard ».
+- Ligne, colonne, diagonale et carte pleine toujours affichées ensemble, quel que soit le mode.
+- Modes : tout, ligne, colonne, diagonale, carte pleine ; de 1 à 4 lignes.
+- « Valider » verrouille la ligne pour cette carte ; « Retirer » annule une erreur. Une ligne validée seule
+  compte encore dans la manche à 2 lignes.
+- Toujours une icône et une phrase, jamais la couleur seule. Titre manquant nommé et entouré en pointillés.
+- Titres passés numérotés dans leur ordre ; chaque case dit quand son titre est passé.
+- Suivi visible sans clic : déjà gagné, prochaines à gagner, la partie en chiffres.
 
 ## Exceptions assumées
 - Le vert sert à l'action principale et aux cartes gagnantes, comme dans le rendu A choisi.
@@ -44,4 +50,4 @@ Source de vérité visuelle. Toute valeur ci-dessous devient une variable CSS ; 
 - La vidéo YouTube reste visible pendant la lecture.
 
 ## Reste à choisir
-- Thèmes Noël, neutre et fête ; carte imprimée A4 ; version sombre.
+- Style des cartes imprimées ; version sombre.
