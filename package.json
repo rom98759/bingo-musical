@@ -16,6 +16,9 @@
     "test": "node --test 'tests/**/*.test.ts'"
   },
   "devDependencies": {
+    "@fontsource-variable/hanken-grotesk": "^6.0.1",
+    "@fontsource/titan-one": "^6.0.0",
+    "@fontsource/yeseva-one": "^6.0.1",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",

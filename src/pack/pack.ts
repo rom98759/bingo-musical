@@ -1,5 +1,5 @@
 import { maxCount } from "../engine/goals.ts";
-import type { Card, Claim, GameState, Goal, GoalKind, Grid, GridSize, LineRef, Pack, Song } from "./types.ts";
+import type { Card, Claim, Custom, GameState, Goal, GoalKind, Grid, GridSize, LineRef, Pack, Song } from "./types.ts";
 
 const FORMAT = "bingo-musical";
 const VERSION = 1;
@@ -49,6 +49,8 @@ export function parsePack(text: string): ParseResult {
   check(isText(raw.title, LIMITS.text), "Titre de la liste invalide.");
   check(isText(raw.theme, LIMITS.id), "Thème invalide.");
   check(isNumber(raw.clip, LIMITS.clipMin, LIMITS.clipMax), "Durée des extraits invalide (3 à 60 secondes).");
+  const custom = readCustom(raw.custom);
+  check(custom !== null, "Personnalisation des cartes invalide.");
   const grid = readGrid(raw.grid);
   check(grid !== null, "Grille invalide.");
   const songs = readSongs(raw.songs, check);
@@ -59,15 +61,24 @@ export function parsePack(text: string): ParseResult {
   const game = usable && raw.game !== undefined ? readGame(raw.game, ids, cards.length, grid.size) : undefined;
   check(game !== null, "Partie en cours invalide.");
 
-  if (errors.length || !grid) return { ok: false, errors: errors.slice(0, LIMITS.errors) };
+  if (errors.length || !grid || !custom) return { ok: false, errors: errors.slice(0, LIMITS.errors) };
   const pack: Pack = {
-    title: raw.title as string, theme: raw.theme as string, grid, clip: raw.clip as number, songs, cards,
+    title: raw.title as string, theme: raw.theme as string, custom, grid, clip: raw.clip as number, songs, cards,
   };
   if (game) pack.game = game;
   return { ok: true, pack };
 }
 
 type Check = (ok: boolean, message: string) => boolean;
+
+function readCustom(v: unknown): Custom | null {
+  if (v === undefined) return { word: "", free: "", color: "" };
+  if (!isObject(v)) return null;
+  const { word, free, color } = v;
+  // The colour ends up in a style, so nothing but a plain hex value may pass
+  if (!isText(word, LIMITS.name) || !isText(free, LIMITS.name) || typeof color !== "string") return null;
+  return /^(#[0-9a-f]{6})?$/i.test(color) ? { word, free, color } : null;
+}
 
 function readGrid(v: unknown): Grid | null {
   if (!isObject(v) || typeof v.free !== "boolean") return null;

@@ -44,3 +44,9 @@ test("changing the list keeps the game in step", () => {
   assert.deepEqual([s.names, s.out], [["Zoé", ""], []]);
   assert.deepEqual(s.claims, [claim(0)]);
 });
+
+test("songs that cannot play are passed over without counting as played", () => {
+  const g = markPlayed(start(), "a");
+  assert.equal(nextSong(g, new Set(["b", "c"])), "d");
+  assert.deepEqual(g.played, ["a"]);
+});

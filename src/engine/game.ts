@@ -15,8 +15,9 @@ export function unmark(game: GameState, id: string): GameState {
   return { ...game, played: game.played.filter(p => p !== id) };
 }
 
-export function nextSong(game: GameState): string | null {
-  return game.order.find(id => !game.played.includes(id)) ?? null;
+/** `skipped` holds songs that could not play: passed over, yet not played. */
+export function nextSong(game: GameState, skipped: ReadonlySet<string> = new Set()): string | null {
+  return game.order.find(id => !game.played.includes(id) && !skipped.has(id)) ?? null;
 }
 
 /** Same players, no song played, nothing won. The order is drawn again only when a random source is given. */
