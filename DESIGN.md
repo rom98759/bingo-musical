@@ -17,7 +17,9 @@ Source de vérité visuelle. Toute valeur ci-dessous devient une variable CSS ; 
 - Ingrédients et mise en page : ceux de A, repris tels quels.
 - Assemblage (`design/02-partie.html`) : « pour l'écran c'est parfait mais ajoutez ce que j'ai dit » : validation
   d'une ligne, modes au choix, prochaine carte à gagner, déjà gagné, chiffres. Ajoutés.
-- Cartes imprimées (`design/03-cartes.html`) : style 1 Économe en encre ou 2 Décorée, à choisir.
+- Cartes imprimées (`design/03-cartes.html`) : gardé **1 Économe en encre**, non retenu : 2 Décorée.
+- Thèmes : « pouvoir en ajouter plus tard ou juste exporter simple pour créer d'autres cartes facilement perso ».
+  Donc mot, texte de la case offerte et couleur au choix, enregistrés dans le fichier exporté.
 
 ## Vérification d'une carte (obligatoire)
 - L'outil constate (OK / pas OK), l'animateur décide. Aucun jugement du type « trop tard ».
@@ -49,5 +51,4 @@ Source de vérité visuelle. Toute valeur ci-dessous devient une variable CSS ; 
 - Boutons 40 px ; un seul bouton plein par écran (« Titre suivant »). Icônes : trait 2 px, 16 et 24.
 - La vidéo YouTube reste visible pendant la lecture.
 
-## Reste à choisir
-- Style des cartes imprimées ; version sombre.
+- Version sombre : choisie par Claude, mêmes teintes, suit le réglage du système (`src/style.css`).

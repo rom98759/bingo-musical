@@ -17,6 +17,11 @@ lecture des extraits, suivi et vérification. Reprend et généralise `../noel/b
 - `src/engine/` : logique pure, sans DOM (cartes, objectifs, partie, prévision).
 - `src/pack/` : format JSON (types, validation, export).
 - `src/sources/` : une source de musique = un fichier qui respecte `Source`, inscrit dans `index.ts`.
+- `src/app/` : actions sur la liste, import de texte, sauvegarde de session. Sans DOM.
+- `src/themes/` : un thème = un fichier inscrit dans `index.ts`.
+- `src/ui/` : un fichier par écran. Un écran se construit une fois puis `update(state)` le met à jour : ne jamais
+  reconstruire ni déplacer l'iframe YouTube, elle se rechargerait.
+- `src/print.css` : cartes dessinées en unités `--u` (1 mm en pleine page), mêmes règles pour l'aperçu et le papier.
 - `src/examples/` : listes fournies.
 
 ## Commandes
