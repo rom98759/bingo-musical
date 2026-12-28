@@ -1,0 +1,24 @@
+{
+  "name": "bingo-musical",
+  "version": "0.1.0",
+  "description": "Bingo musical : créer sa liste, imprimer les cartes, jouer les extraits et vérifier les gagnants",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "check": "tsc --noEmit",
+    "test": "node --test 'tests/**/*.test.ts'"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

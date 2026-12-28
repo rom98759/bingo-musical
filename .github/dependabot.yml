@@ -1,0 +1,15 @@
+# Add an entry per ecosystem used by the project (npm, pip, uv, docker, docker-compose), same shape:
+# weekly on Monday, patch/minor grouped (auto-merged once CI is green, see dependabot-automerge.yml),
+# majors as separate PRs left for review.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups: { github_actions: { update-types: [minor, patch] } }
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups: { npm: { update-types: [minor, patch] } }
