@@ -1,4 +1,4 @@
-import type { Card, GoalId } from "../pack/types.ts";
+import type { Card, Goal } from "../pack/types.ts";
 import { shuffled } from "./cards.ts";
 import { winAt } from "./goals.ts";
 
@@ -12,7 +12,7 @@ export interface Forecast {
 }
 
 export function simulate(
-  cards: readonly Card[], songIds: readonly string[], goal: GoalId, runs = 300, random: () => number = Math.random,
+  cards: readonly Card[], songIds: readonly string[], goal: Goal, runs = 300, random: () => number = Math.random,
 ): Forecast {
   const firsts: number[] = [];
   let ties = 0;

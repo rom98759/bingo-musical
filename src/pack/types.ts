@@ -21,12 +21,36 @@ export interface Song {
 /** Song ids read row by row, null = free cell. A card's number is its position in the list + 1. */
 export type Card = (string | null)[];
 
-export type GoalId = "line" | "row" | "column" | "diagonal" | "two" | "full";
+/** "any" accepts rows, columns and diagonals alike. */
+export type GoalKind = "any" | "row" | "column" | "diagonal" | "full";
+
+/** What a card needs to win: `count` lines of a kind. */
+export interface Goal {
+  kind: GoalKind;
+  count: number;
+}
+
+export interface LineRef {
+  kind: "row" | "column" | "diagonal";
+  /** From 0. For diagonals: 0 goes down to the right, 1 down to the left. */
+  index: number;
+}
+
+/** A win accepted by the host. */
+export interface Claim {
+  card: number;
+  goal: Goal;
+  /** Empty for a full card. */
+  lines: LineRef[];
+  /** Song count when the host accepted it. */
+  at: number;
+}
 
 export interface GameState {
   order: string[];
   played: string[];
-  goal: GoalId;
+  goal: Goal;
+  claims: Claim[];
   /** One player name per card, "" = unknown. */
   names: string[];
   /** Positions of the cards nobody holds. */
