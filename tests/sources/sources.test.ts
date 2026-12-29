@@ -58,3 +58,16 @@ test("files are found whatever the case or the accent encoding", () => {
   assert.match(lib.missing("absent.mp3") ?? "", /absent\.mp3/);
   assert.equal(lib.missing("Noël blanc.mp3"), null);
 });
+
+test("files next to the page need no picking, until one turns out to be absent", () => {
+  const lib = new Mp3Library();
+  assert.equal(lib.beside("a.mp3"), null);
+  lib.folder = "";
+  assert.equal(lib.missing("50% #1 ? é.mp3"), null);
+  assert.equal(lib.beside("50% #1 ? é.mp3"), "50%25%20%231%20%3F%20%C3%A9.mp3");
+  lib.lost("a.mp3");
+  assert.match(lib.missing("a.mp3") ?? "", /introuvable/);
+  assert.equal(lib.missing("b.mp3"), null);
+  lib.add([new File(["x"], "a.mp3")]);
+  assert.equal(lib.missing("a.mp3"), null);
+});
