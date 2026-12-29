@@ -74,6 +74,12 @@ export const mp3: Source = {
       if (beside) mp3Library.lost(beside);
       events.error((beside && mp3Library.missing(beside)) || "Ce fichier audio est illisible par le navigateur.");
     });
+    const sound = () => {
+      audio.play().catch((e: DOMException) => {
+        // AbortError only means another song was asked before this one started
+        if (e.name === "NotAllowedError") events.error("Le navigateur bloque le son : clique encore une fois sur lecture.");
+      });
+    };
     return {
       play(ref, start) {
         const file = mp3Library.find(ref);
@@ -85,11 +91,10 @@ export const mp3: Source = {
         active = true;
         audio.src = near ?? url;
         audio.currentTime = start;
-        audio.play().catch((e: DOMException) => {
-          // AbortError only means another song was asked before this one started
-          if (e.name === "NotAllowedError") events.error("Le navigateur bloque le son : clique encore une fois sur lecture.");
-        });
+        sound();
       },
+      pause: () => audio.pause(),
+      resume: sound,
       stop() {
         active = false;
         audio.pause();

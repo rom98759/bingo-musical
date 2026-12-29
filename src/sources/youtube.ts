@@ -132,6 +132,8 @@ export const youtube: Source = {
         asked = null;
         player?.pauseVideo();
       },
+      pause: () => player?.pauseVideo(),
+      resume: () => player?.playVideo(),
       setVolume(v) {
         volume = v;
         player?.setVolume(Math.round(v * 100));

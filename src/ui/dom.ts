@@ -39,6 +39,7 @@ const ICONS = {
   replay: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
   play: '<path d="M7 4l13 8-13 8V4z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   cross: '<path d="M6 6l12 12M18 6L6 18"/>',
   undo: '<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',

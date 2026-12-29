@@ -19,7 +19,7 @@ les extraits et on vérifie les gagnants. Pour les familles, les soirées et les
 
 1. **Liste** : colle tes titres (un par ligne, avec le lien YouTube) ou choisis un dossier de MP3.
 2. **Cartes** : choisis la grille et le thème, crée les cartes, imprime.
-3. **Partie** : `Espace` lance le titre suivant, `R` rejoue, `S` arrête. Quelqu'un crie BINGO ? Clique sur sa carte.
+3. **Partie** : `Espace` lance le titre suivant, `P` met en pause ou reprend, `R` rejoue, `S` arrête. Quelqu'un crie BINGO ? Clique sur sa carte.
 
 « Fichier » enregistre le tout dans un JSON à garder ou à envoyer.
 

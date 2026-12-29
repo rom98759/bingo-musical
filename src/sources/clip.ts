@@ -34,6 +34,7 @@ export class ClipPlayer {
   #song: Song | null = null;
   #duration = 0;
   #started = false;
+  #paused = false;
 
   constructor(options: ClipOptions) {
     this.#o = options;
@@ -62,6 +63,7 @@ export class ClipPlayer {
     this.#song = song;
     this.#duration = duration;
     this.#started = false;
+    this.#paused = false;
     player.setVolume(1);
     player.play(song.ref, song.start);
   }
@@ -72,16 +74,35 @@ export class ClipPlayer {
     if (this.#song) this.#player?.setVolume(1);
   }
 
+  get status(): "idle" | "playing" | "paused" {
+    return !this.#song ? "idle" : this.#paused ? "paused" : "playing";
+  }
+
+  pause(): void {
+    if (this.status !== "playing") return;
+    // A source still loading would start by itself later
+    if (!this.#started) return this.stop();
+    this.#paused = true;
+    this.#player?.pause();
+  }
+
+  resume(): void {
+    if (this.status !== "paused") return;
+    this.#paused = false;
+    this.#player?.resume();
+  }
+
   stop(): void {
     if (this.#song) this.#player?.stop();
     this.#song = null;
+    this.#paused = false;
   }
 
   // Follows the recording's own clock, so ads and buffering do not eat the clip.
   tick(): void {
     const song = this.#song;
     const position = this.#player?.position() ?? null;
-    if (!song || position === null) return;
+    if (!song || this.#paused || position === null) return;
     const length = this.#player?.length() ?? null;
     if (length !== null && song.start >= length) {
       this.#fail(song.source, TOO_LATE);
