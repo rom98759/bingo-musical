@@ -14,6 +14,8 @@ function setup(over: Partial<Source> = {}) {
   const player: Player = {
     play: (ref, start) => { log.push(`play ${ref} ${start}`); },
     stop: () => { log.push("stop"); rec.at = null; },
+    pause: () => { log.push("pause"); },
+    resume: () => { log.push("resume"); },
     setVolume: v => { rec.volume = v; },
     position: () => rec.at,
     length: () => rec.length,
@@ -146,4 +148,43 @@ test("the duration can change while the song plays", () => {
   assert.equal(log.at(-1), "started s1");
   rec.at = 40; clip.tick();
   assert.equal(log.at(-1), "ended s1");
+});
+
+test("a paused song goes on from where it was, and counts once", () => {
+  const { clip, log, rec, heard } = setup();
+  assert.equal(clip.status, "idle");
+  clip.play(song(), 15);
+  assert.equal(clip.status, "playing");
+  rec.at = 13; clip.tick();
+  clip.pause(); clip.pause();
+  assert.equal(clip.status, "paused");
+  // A source may take a moment to fall silent
+  const before = heard.length;
+  rec.at = 13.2; clip.tick();
+  assert.equal(heard.length, before);
+  clip.resume();
+  assert.equal(clip.status, "playing");
+  rec.at = 14; clip.tick();
+  assert.deepEqual(log, ["create", "play r1 10", "started s1", "pause", "resume"]);
+  assert.equal(heard.at(-1)?.elapsed, 4);
+});
+
+test("pausing a song that is still loading cancels it, so that it cannot start by itself", () => {
+  const { clip, log } = setup();
+  clip.play(song(), 15);
+  clip.pause();
+  assert.equal(clip.status, "idle");
+  assert.equal(log.at(-1), "stop");
+});
+
+test("stopping or changing song forgets the pause", () => {
+  const { clip, log, rec } = setup();
+  clip.play(song(), 15);
+  rec.at = 11; clip.tick();
+  clip.pause(); clip.stop();
+  assert.equal(clip.status, "idle");
+  clip.resume();
+  assert.ok(!log.includes("resume"));
+  clip.play(song({ id: "s2" }), 15);
+  assert.equal(clip.status, "playing");
 });

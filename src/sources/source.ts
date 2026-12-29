@@ -15,6 +15,9 @@ export interface PlayerEvents {
 export interface Player {
   play(ref: string, start: number): void;
   stop(): void;
+  /** Falls silent and keeps its place, for `resume`. */
+  pause(): void;
+  resume(): void;
   /** From 0 to 1. */
   setVolume(volume: number): void;
   /** Seconds in the recording, null whenever the asked song is not audible (loading, ad, pause). */

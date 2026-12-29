@@ -164,6 +164,9 @@ input[type=color] { width: 64px; height: 40px; padding: 4px; border: 1px solid v
 /* Game */
 .play-screen { grid-template-columns: 416px 340px minmax(480px, 1fr); max-width: 1520px; margin: 0 auto; min-height: calc(100dvh - 56px); }
 .play-screen .video { height: 200px; }
+.play-screen .video.flat { height: 104px; }
+.play-screen .controls { flex-wrap: wrap; }
+.play-screen .controls button { flex-basis: 40%; }
 .play-screen h2 { font-size: 24px; letter-spacing: -.02em; margin-top: var(--s3); overflow-wrap: anywhere; }
 .controls button { flex: 1 1 auto; padding: 0 var(--s2); }
 .mid { border-inline: 1px solid var(--border); }
