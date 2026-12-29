@@ -14,6 +14,8 @@ const PREVIEW = 6;
 
 export function cardsScreen(app: App): Screen {
   let count = 10;
+  /** Cards of the open list the field already follows. */
+  let known = 0;
   let perPage: PerPage = 1;
   let hostSheet = true;
   let shown = PREVIEW;
@@ -74,6 +76,10 @@ export function cardsScreen(app: App): Screen {
     size.set(pack.grid.size);
     free.checked = pack.grid.free;
     free.disabled = pack.grid.size % 2 === 0;
+    if (pack.cards.length !== known) {
+      known = pack.cards.length;
+      if (known) number.value = String(count = known);
+    }
     const why = cardProblem(pack.songs.length, { ...pack.grid, count });
     problem.textContent = why ?? "";
     make.disabled = why !== null;

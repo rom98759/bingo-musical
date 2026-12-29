@@ -21,7 +21,11 @@ les extraits et on vérifie les gagnants. Pour les familles, les soirées et les
 2. **Cartes** : choisis la grille et le thème, crée les cartes, imprime.
 3. **Partie** : `Espace` lance le titre suivant, `R` rejoue, `S` arrête. Quelqu'un crie BINGO ? Clique sur sa carte.
 
-« Fichier » enregistre le tout dans un JSON à garder ou à envoyer. Diffuser de la musique en public demande
+« Fichier » enregistre le tout dans un JSON à garder ou à envoyer.
+
+**Partager une soirée prête à jouer** : « Fichier », « Créer la page à partager », puis pose cette page dans le
+dossier des MP3 et envoie le dossier. L'autre personne double-clique sur la page : liste, cartes et musique sont là.
+Diffuser de la musique en public demande
 en général une autorisation (SACEM en France).
 
 ## Développement

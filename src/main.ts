@@ -1,22 +1,28 @@
 import "./style.css";
 import "./print.css";
+import { fromEmbedded, toEmbedded } from "./app/share.ts";
 import { emptyState, exportText, fileName, fromPack, openText, type AppState } from "./app/state.ts";
 import { examples } from "./examples/index.ts";
 import { LIMITS } from "./pack/pack.ts";
 import { persist, restore, type App, type Screen, type ScreenId } from "./ui/app.ts";
+import { mp3Library } from "./sources/mp3.ts";
 import { cardsScreen } from "./ui/cards.ts";
 import { confirmBox, download, fill, h, icon, pickFiles } from "./ui/dom.ts";
 import { helpBox } from "./ui/help.ts";
 import { listScreen } from "./ui/list.ts";
 import { playScreen } from "./ui/play.ts";
 
+/** The page as it was received, before anything is drawn: shared copies are made from it. */
+const blank = document.documentElement.cloneNode(true) as HTMLElement;
 const root = document.querySelector<HTMLElement>("#app")!;
 const TABS: readonly (readonly [ScreenId, string])[] = [["liste", "Liste"], ["cartes", "Cartes"], ["partie", "Partie"]];
 
-let state: AppState | null = restore();
+const restored = restore();
+const received = fromEmbedded(document.querySelector("#pack")?.textContent ?? "");
+let state: AppState | null = restored ?? received;
 /** Changes not written to a file yet: closing the tab would lose them. */
-let unsaved = state !== null;
-let screen: ScreenId = TABS.find(([id]) => location.hash === `#${id}`)?.[0] ?? "liste";
+let unsaved = restored !== null;
+let screen: ScreenId = TABS.find(([id]) => location.hash === `#${id}`)?.[0] ?? (received ? "partie" : "liste");
 
 const app: App = {
   get state() { return state; },
@@ -26,6 +32,7 @@ const app: App = {
     unsaved = false;
     persist(state);
     render();
+    void lookBeside();
   },
   change(edit) {
     if (!state) return;
@@ -58,6 +65,21 @@ const app: App = {
   },
 };
 
+/** Whoever receives the page and the music in one folder has nothing to pick. */
+async function lookBeside(): Promise<void> {
+  const song = state?.pack.songs.find(s => s.source === "mp3" && s.ref);
+  if (!state || !song || (location.protocol !== "file:" && !received)) return;
+  mp3Library.folder = null;
+  if (await mp3Library.look(song.ref, ["", `${encodeURIComponent(state.pack.title)}/`])) render();
+}
+
+function shareFile(): void {
+  if (!state) return;
+  const page = blank.cloneNode(true) as HTMLElement;
+  page.querySelector("#pack")!.textContent = toEmbedded(state);
+  download(fileName(state).replace(/json$/, "html"), `<!doctype html>\n${page.outerHTML}`, "text/html");
+}
+
 const mayReplace = async () => !unsaved || !state?.pack.songs.length
   || confirmBox("Remplacer la liste actuelle ?", "Elle n'est pas enregistrée dans un fichier et sera perdue.", "Remplacer");
 const start = async (next: AppState, id: ScreenId) => {
@@ -75,6 +97,7 @@ const tabs = TABS.map(([id, label]) => [id, h("button", { onclick: () => app.go(
 const menu = h("details", { class: "menu" }, h("summary", {}, "Fichier"), h("div", { onclick: () => { menu.open = false; } },
   h("button", { onclick: () => app.saveFile(false) }, "Enregistrer la liste et les cartes"),
   h("button", { onclick: () => app.saveFile(true) }, "Enregistrer avec la partie en cours"),
+  h("button", { onclick: shareFile }, "Créer la page à partager"),
   h("button", { onclick: () => void app.openFile() }, "Ouvrir un fichier"),
   h("button", { onclick: () => void start(emptyState(), "liste") }, "Nouvelle liste"),
   ...examples.map(e => h("button", { onclick: () => void start(fromPack(e), "partie") }, `Exemple : ${e.title}`))));
@@ -121,3 +144,4 @@ addEventListener("hashchange", () => {
 
 root.append(header, notice, welcome, ...Object.values(screens).map(s => s.el));
 render();
+void lookBeside();
