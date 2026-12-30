@@ -12,7 +12,7 @@ test("the build is one self-contained index.html", async () => {
     assert.deepEqual(await readdir(outDir), ["index.html"]);
     const html = await readFile(join(outDir, "index.html"), "utf8");
     assert.doesNotMatch(html, /<script[^>]+\bsrc=/);
-    assert.doesNotMatch(html, /<link[^>]+\bhref=/);
+    assert.doesNotMatch(html, /<link[^>]+\bhref=(?!"data:)/);
     assert.match(html, /<script/);
   } finally {
     await rm(outDir, { recursive: true, force: true });
