@@ -1,6 +1,6 @@
 {
   "name": "bingo-musical",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Bingo musical : créer sa liste, imprimer les cartes, jouer les extraits et vérifier les gagnants",
   "private": true,
   "license": "MIT",

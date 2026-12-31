@@ -1,6 +1,6 @@
+import { AUDIO, audioPlayer } from "./audio.ts";
 import type { Source } from "./source.ts";
 
-const AUDIO = /\.(mp3|m4a|aac|ogg|oga|opus|flac|wav)$/i;
 // macOS writes "é" as two characters in file names
 const key = (name: string) => name.normalize("NFC").toLowerCase();
 
@@ -63,45 +63,15 @@ export const mp3: Source = {
   match: input => (AUDIO.test(input.trim()) && !input.includes("/") ? { ref: input.trim(), start: 0 } : null),
   unavailable: () => null,
   missing: ref => mp3Library.missing(ref),
-  createPlayer(_host, events) {
-    const audio = new Audio();
-    let url = "";
-    let beside = "";
-    let active = false;
-    audio.addEventListener("ended", () => events.ended());
-    audio.addEventListener("error", () => {
-      if (!active) return;
-      if (beside) mp3Library.lost(beside);
-      events.error((beside && mp3Library.missing(beside)) || "Ce fichier audio est illisible par le navigateur.");
-    });
-    const sound = () => {
-      audio.play().catch((e: DOMException) => {
-        // AbortError only means another song was asked before this one started
-        if (e.name === "NotAllowedError") events.error("Le navigateur bloque le son : clique encore une fois sur lecture.");
-      });
-    };
-    return {
-      play(ref, start) {
-        const file = mp3Library.find(ref);
-        const near = file ? null : mp3Library.beside(ref);
-        if (!file && near === null) return events.error(mp3Library.missing(ref) ?? "");
-        if (url) URL.revokeObjectURL(url);
-        url = file ? URL.createObjectURL(file) : "";
-        beside = file ? "" : ref;
-        active = true;
-        audio.src = near ?? url;
-        audio.currentTime = start;
-        sound();
-      },
-      pause: () => audio.pause(),
-      resume: sound,
-      stop() {
-        active = false;
-        audio.pause();
-      },
-      setVolume(volume) { audio.volume = volume; },
-      position: () => (active && !audio.paused && !audio.seeking && audio.readyState >= 3 ? audio.currentTime : null),
-      length: () => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : null),
-    };
-  },
+  createPlayer: (_host, events) => audioPlayer(events, {
+    open(ref) {
+      const file = mp3Library.find(ref);
+      return file ? URL.createObjectURL(file) : mp3Library.beside(ref);
+    },
+    failed(ref) {
+      if (mp3Library.find(ref)) return "Ce fichier audio est illisible par le navigateur.";
+      mp3Library.lost(ref);
+      return mp3Library.missing(ref) ?? "";
+    },
+  }),
 };

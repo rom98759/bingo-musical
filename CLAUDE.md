@@ -15,10 +15,17 @@ lecture des extraits, suivi et vérification. Reprend et généralise `../noel/b
 - YouTube bloque les sauts loin dans une vidéo quand Chrome est piloté par un script : tester ce point dans un navigateur normal.
 - Les cartes sont figées dans le JSON : des cartes imprimées doivent rester valables.
 
+- Site public : https://rom98759.github.io/bingo-musical/, publié par la CI à chaque push sur `main`. Aucun domaine à gérer.
+- Carte sur téléphone : tout est dans le lien après `#carte=` (`src/app/phone.ts`), jamais envoyé au serveur. Changer
+  ce format casse les codes déjà imprimés. Hors https, le lien mène au site public. Dépendance `uqr` : dessine les QR codes.
+- « Créer la page à partager » met la liste dans la page (`src/app/share.ts`) ; posée à côté des MP3, elle les lit seule.
+
 ## Architecture
+- `src/main.ts` choisit : lien de carte → `ui/player.ts`, sinon → `host.ts` (les trois écrans de l'animateur).
 - `src/engine/` : logique pure, sans DOM (cartes, objectifs, partie, prévision).
 - `src/pack/` : format JSON (types, validation, export).
-- `src/sources/` : une source de musique = un fichier qui respecte `Source`, inscrit dans `index.ts`.
+- `src/sources/` : une source de musique = un fichier qui respecte `Source`, inscrit dans `index.ts`. `audio.ts` : lecteur
+  commun aux sources qui donnent un fichier son.
 - `src/app/` : actions sur la liste, import de texte, sauvegarde de session. Sans DOM.
 - `src/themes/` : un thème = un fichier inscrit dans `index.ts`.
 - `src/ui/` : un fichier par écran. Un écran se construit une fois puis `update(state)` le met à jour : ne jamais

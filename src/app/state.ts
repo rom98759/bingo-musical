@@ -42,6 +42,12 @@ export function editSong(state: AppState, id: string, patch: Partial<SongDraft>)
   return { ...state, pack: { ...state.pack, songs: state.pack.songs.map(s => (s.id === id ? { ...s, ...patch } : s)) } };
 }
 
+/** For files named "Title - Artist", read the other way round. */
+export function swapNames(state: AppState, wanted: readonly string[]): AppState {
+  const songs = state.pack.songs.map(s => (wanted.includes(s.id) && s.artist ? { ...s, title: s.artist, artist: s.title } : s));
+  return { ...state, pack: { ...state.pack, songs } };
+}
+
 /** Cards showing the song cannot stay: a player would wait for a title that never comes. */
 export function removeSong(state: AppState, id: string): AppState {
   const { songs, cards } = state.pack;

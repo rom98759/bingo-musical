@@ -41,6 +41,12 @@ Source de vérité visuelle. Toute valeur ci-dessous devient une variable CSS ; 
   Tout changement de début s'entend aussitôt. Même bloc dans Liste et Partie.
 - L'écran de Romain fait 694 px de haut : lecteur et réglages doivent y tenir sans défiler.
 
+## Lecture et téléphone (2026-12-31)
+- Demandé : bouton « Lecture » qui devient « Pause », en plus d'« Arrêter ». C'est le bouton plein de l'écran Partie.
+- Carte du joueur (choisi par Claude, délégué : « tout faire ») : fond blanc, police et couleurs du thème de la carte,
+  numéro toujours visible en haut. Case cochée : fond teinté, contour épais et coche, jamais la couleur seule.
+- Le téléphone constate (« 1 ligne complète »), l'animateur vérifie avec le numéro, comme sur papier.
+
 ## Exceptions assumées
 - Le vert sert à l'action principale et aux cartes gagnantes, comme dans le rendu A choisi.
 
@@ -58,7 +64,7 @@ Source de vérité visuelle. Toute valeur ci-dessous devient une variable CSS ; 
 ```
 - Police : Hanken Grotesk variable (OFL), incluse dans la page. Chiffres alignés (`tabular-nums`).
 - Espacements 4 · 8 · 12 · 16 · 24 · 32 · 48. Rayons 4 (cases) · 8 (boutons, panneaux) · 12 (cadre).
-- Boutons 40 px ; un seul bouton plein par écran (« Titre suivant »). Icônes : trait 2 px, 16 et 24.
+- Boutons 40 px ; un seul bouton plein par écran (« Lecture » dans Partie). Icônes : trait 2 px, 16 et 24.
 - La vidéo YouTube reste visible pendant la lecture.
 
 - Version sombre : choisie par Claude, mêmes teintes, suit le réglage du système (`src/style.css`).

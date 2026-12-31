@@ -18,11 +18,21 @@ export function songFromFile(name: string): SongDraft {
   return { title: cut(title) || UNTITLED, artist: parts.length > 1 ? cut(parts[0]!) : "", source: "mp3", ref: name, start: 0 };
 }
 
+function lastPart(url: string): string {
+  const name = new URL(url).pathname.split("/").at(-1)!;
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
 /** One song per line: "Title - Artist", then a link if there is one. */
 export function parseLines(text: string): SongDraft[] {
   return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
     const whole = matchInput(line);
     if (whole?.source === "mp3") return songFromFile(whole.ref);
+    if (whole?.source === "link") return { ...songFromFile(lastPart(whole.ref)), ...whole };
     const link = LINK.exec(line)?.[0];
     const music = link ? matchInput(link) : null;
     const [title = "", ...artist] = (link ? line.replace(link, "") : line).split(SEPARATOR).map(p => p.trim()).filter(Boolean);

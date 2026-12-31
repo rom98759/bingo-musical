@@ -9,7 +9,7 @@ import type { App, Screen } from "./app.ts";
 import { lengthClass } from "./card.ts";
 import { clipSeconds, createClipPanel } from "./clip.ts";
 import { confirmBox, fill, h, icon, pickFiles, svg } from "./dom.ts";
-import { createMedia } from "./media.ts";
+import { createMedia, createToggle } from "./media.ts";
 import { clipTimes, songProblem, syncRows } from "./songs.ts";
 import { capital, claimName, goalName, joined, lineName, nth, plural } from "./text.ts";
 
@@ -42,7 +42,7 @@ export function playScreen(app: App): Screen {
   const media = createMedia({
     progress: p => clip.progress(p),
     start: song => { fill(message); setGame(g => markPlayed(g, song.id)); },
-    end: () => { over = true; clip.progress(null); drawToggle(); },
+    end: () => { over = true; clip.progress(null); toggle.draw(); },
     error: (song, text) => {
       over = true;
       skipped.add(song.id);
@@ -67,20 +67,7 @@ export function playScreen(app: App): Screen {
     update(app.state);
     media.clip.play(song, clipSeconds(app.state));
     media.show(song);
-    drawToggle();
-  };
-  const toggle = () => {
-    if (media.clip.status === "playing") media.clip.pause();
-    else if (media.clip.status === "paused") media.clip.resume();
-    else if (current && !over) replay();
-    else next();
-    drawToggle();
-  };
-  const drawToggle = () => {
-    const playing = media.clip.status === "playing";
-    if (toggleButton.dataset.playing === String(playing)) return;
-    toggleButton.dataset.playing = String(playing);
-    fill(toggleButton, icon(playing ? "pause" : "play"), playing ? "Pause" : "Lecture");
+    toggle.draw();
   };
   const findFiles = async (id: string) => {
     if (!mp3Library.add(await pickFiles({ folder: true }))) return;
@@ -94,7 +81,8 @@ export function playScreen(app: App): Screen {
     else fill(message, skipped.size ? "Il ne reste que des titres impossibles à lire." : "Tous les titres sont joués.");
   };
   const replay = () => { if (current) play(current); };
-  const stop = () => { media.clip.stop(); clip.progress(null); drawToggle(); };
+  const toggle = createToggle(media.clip, () => { if (current && !over) replay(); else next(); }, { class: "pri", title: "P" });
+  const stop = () => { media.clip.stop(); clip.progress(null); toggle.draw(); };
   const forgetSong = () => {
     stop();
     current = null;
@@ -119,12 +107,11 @@ export function playScreen(app: App): Screen {
   // Left: player
   const songTitle = h("h2");
   const songInfo = h("p", { class: "t2" });
-  const toggleButton = h("button", { class: "pri", onclick: toggle, title: "P" });
   const nextButton = h("button", { onclick: next, title: "Espace" }, icon("next"), "Titre suivant");
   const replayButton = h("button", { onclick: replay, title: "R" }, icon("replay"), "Rejouer");
   const undoButton = h("button", { class: "ter", onclick: undo }, icon("undo"), "Annuler ce titre");
   const left = h("section", {}, media.el, songTitle, songInfo, clip.time,
-    h("div", { class: "row controls" }, toggleButton, nextButton, replayButton, h("button", { onclick: stop, title: "S" }, icon("stop"), "Arrêter")),
+    h("div", { class: "row controls" }, toggle.el, nextButton, replayButton, h("button", { onclick: stop, title: "S" }, icon("stop"), "Arrêter")),
     message, clip.el,
     h("div", { class: "row between" }, undoButton, h("button", { class: "ter", onclick: () => void again() }, icon("shuffle"), "Mélanger et recommencer")));
 
@@ -281,8 +268,8 @@ export function playScreen(app: App): Screen {
     songTitle.textContent = song?.title ?? (game.played.length ? "Prêt pour la suite" : "Prêt à jouer");
     songInfo.textContent = song ? song.artist || "Artiste inconnu"
       : pack.songs.length ? "Appuie sur « Lecture » ou sur Espace." : "Ta liste est vide.";
-    toggleButton.disabled = nextButton.disabled = !pack.songs.length;
-    drawToggle();
+    toggle.el.disabled = nextButton.disabled = !pack.songs.length;
+    toggle.draw();
     // Only YouTube has something to show
     media.el.classList.toggle("flat", !pack.songs.some(s => s.source === "youtube"));
     replayButton.disabled = !song;
@@ -299,7 +286,7 @@ export function playScreen(app: App): Screen {
   addEventListener("keydown", e => {
     if (!active() || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === "Space") { e.preventDefault(); if (!e.repeat) next(); }
-    if (e.key === "p") toggle();
+    if (e.key === "p") toggle.toggle();
     if (e.key === "r") replay();
     if (e.key === "s") stop();
   });

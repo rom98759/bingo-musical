@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { matchInput, sourceOf } from "../../src/sources/index.ts";
+import { link } from "../../src/sources/link.ts";
 import { Mp3Library } from "../../src/sources/mp3.ts";
 import { youtube, youtubeError } from "../../src/sources/youtube.ts";
 
@@ -70,4 +71,17 @@ test("files next to the page need no picking, until one turns out to be absent",
   assert.equal(lib.missing("b.mp3"), null);
   lib.add([new File(["x"], "a.mp3")]);
   assert.equal(lib.missing("a.mp3"), null);
+});
+
+test("a direct link to a sound file is music, and nothing else is", () => {
+  const url = "https://example.com/a%20b/Wham!%20-%20Last%20Christmas.mp3?dl=1";
+  assert.deepEqual(matchInput(` ${url} `), { source: "link", ref: url, start: 0 });
+  for (const input of ["http://example.com/a.mp3", "https://example.com/a.html", "https://example.com/?f=a.mp3", "javascript:alert(1)//.mp3",
+    "data:audio/mp3,a.mp3", "https://user:pw@example.com/a.mp3"]) assert.notEqual(matchInput(input)?.source, "link", input);
+});
+
+test("a link from a file is checked again before the browser opens it", () => {
+  assert.equal(link.missing?.("https://example.com/a.ogg"), null);
+  assert.match(link.missing?.("javascript:alert(1)") ?? "", /lien/i);
+  assert.match(link.unavailable({ protocol: "https:", hostname: "bingo.example", online: false }) ?? "", /Internet/);
 });

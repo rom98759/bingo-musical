@@ -121,7 +121,7 @@ export function createClipPanel(app: App, options: ClipPanelOptions) {
     const clip = progress?.total ?? (pack.whole ? (length === null ? null : length - from) : pack.clip);
     const heard = progress?.elapsed ?? 0;
     elapsed.textContent = clock(heard);
-    total.textContent = clip === null ? "" : `sur ${clock(Math.round(clip))}, il reste ${clock(Math.max(0, Math.round(clip) - Math.floor(heard)))}`;
+    total.textContent = clip === null ? "" : `sur ${clock(clip)}, il reste ${clock(Math.max(0, Math.floor(clip) - Math.floor(heard)))}`;
     bar.style.transform = `scaleX(${clip ? Math.min(1, heard / clip) : 0})`;
 
     hint.textContent = length === null ? "Lance un titre pour choisir où il commence." : "Clique dans la barre pour choisir où ça commence.";

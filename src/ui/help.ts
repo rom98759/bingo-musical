@@ -5,7 +5,7 @@ export function helpBox(): void {
   const box = h("dialog", { class: "box wide", onclose: () => box.remove() }, h("form", { method: "dialog" },
     h("h2", {}, "Comment ça marche"),
     ...part("Jouer",
-      "1. Liste : ajoute tes titres, avec un lien YouTube ou des fichiers MP3. 2. Cartes : choisis la grille et le thème, puis imprime. 3. Partie : lance les extraits et vérifie les cartes.",
+      "1. Liste : ajoute tes titres, avec un lien YouTube, un lien vers un fichier audio ou des fichiers MP3. 2. Cartes : choisis la grille et le thème, puis imprime. 3. Partie : lance les extraits et vérifie les cartes.",
       "Quand quelqu'un crie BINGO, clique sur le numéro de sa carte. Les dessins choisissent ce qui gagne, tu peux en allumer plusieurs. « Valider » verrouille la ligne pour qu'elle ne serve pas deux fois.",
       "Au clavier : Espace pour le titre suivant, P pour lecture ou pause, R pour rejouer, S pour arrêter."),
     ...part("Jouer sur téléphone",
@@ -18,7 +18,7 @@ export function helpBox(): void {
     ...part("Sans connexion",
       "Télécharge la version hors ligne et ouvre-la par double-clic : tout marche avec des MP3. YouTube a besoin d'Internet et du site."),
     ...part("YouTube et musique en public",
-      "YouTube n'est contacté que si tu joues un titre YouTube. Google sait alors quelle vidéo est lue.",
+      "Un site extérieur n'est contacté que si tu joues un titre qui en vient. YouTube, ou le site du lien audio, sait alors ce qui est lu.",
       "Diffuser de la musique dans un lieu ouvert au public demande en général une autorisation, en France auprès de la SACEM. C'est à l'organisateur de s'en occuper."),
     h("div", { class: "row end" }, h("button", { class: "pri" }, "Fermer"))));
   document.body.append(box);
