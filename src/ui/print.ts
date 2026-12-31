@@ -14,7 +14,6 @@ function hostSheet(pack: Pack): HTMLElement {
       h("i"), h("b", {}, i + 1), h("span", {}, s.title, s.artist ? h("small", {}, ` ${s.artist}`) : null), h("time", {}, clock(s.start))))));
 }
 
-/** Fills the printed area, opens the print window, then empties it. */
 export function printCards(pack: Pack, perPage: PerPage, withHostSheet: boolean): void {
   const style = resolveTheme(pack.theme, pack.custom, pack.grid.size);
   const titles = new Map(pack.songs.map(s => [s.id, s.title]));
@@ -23,6 +22,11 @@ export function printCards(pack: Pack, perPage: PerPage, withHostSheet: boolean)
   for (let i = 0; i < sheets.length; i += perPage) {
     pages.push(h("section", { class: `page per-${perPage}` }, ...sheets.slice(i, i + perPage)));
   }
+  printPages(pages);
+}
+
+/** Fills the printed area, opens the print window, then empties it. */
+export function printPages(pages: readonly HTMLElement[]): void {
   const area = h("div", { id: "print" }, ...pages);
   document.body.append(area);
   addEventListener("afterprint", () => area.remove(), { once: true });

@@ -8,6 +8,7 @@ import type { App, Screen } from "./app.ts";
 import { cardSheet } from "./card.ts";
 import { confirmBox, fill, h, icon } from "./dom.ts";
 import { printCards, type PerPage } from "./print.ts";
+import { printCodes, showCodes } from "./qr.ts";
 import { nth, plural } from "./text.ts";
 
 const PREVIEW = 6;
@@ -34,7 +35,7 @@ export function cardsScreen(app: App): Screen {
     if (!app.state) return;
     const next = { ...app.state.pack.grid, ...grid };
     if (setGrid(app.state, next) === app.state) return;
-    if (app.state.pack.cards.length && !await confirmBox("Changer la grille ?", `Les ${app.state.pack.cards.length} cartes actuelles seront effacées. Celles déjà imprimées ne marcheront plus avec cette partie.`, "Changer la grille")) {
+    if (app.state.pack.cards.length && !await confirmBox("Changer la grille ?", `Les ${app.state.pack.cards.length} cartes actuelles seront effacées. Celles déjà imprimées ou envoyées ne marcheront plus avec cette partie.`, "Changer la grille")) {
       update(app.state);
       return;
     }
@@ -43,7 +44,7 @@ export function cardsScreen(app: App): Screen {
   const create = async () => {
     if (!app.state) return;
     const { cards } = app.state.pack;
-    if (cards.length && !await confirmBox("Refaire les cartes ?", `Les ${cards.length} cartes actuelles seront remplacées et la partie repart à zéro. Celles déjà imprimées ne marcheront plus.`, "Refaire les cartes")) return;
+    if (cards.length && !await confirmBox("Refaire les cartes ?", `Les ${cards.length} cartes actuelles seront remplacées et la partie repart à zéro. Celles déjà imprimées ou envoyées ne marcheront plus.`, "Refaire les cartes")) return;
     shown = PREVIEW;
     app.change(s => makeCards(s, count));
   };
@@ -66,6 +67,10 @@ export function cardsScreen(app: App): Screen {
   const withHost = h("input", { type: "checkbox", id: "host", checked: hostSheet, onchange: () => { hostSheet = withHost.checked; } });
   const printButton = h("button", { onclick: () => app.state && printCards(app.state.pack, perPage, hostSheet) }, icon("print"), "Imprimer");
   const printing = h("div", { class: "group" }, pages.el, h("label", { class: "check" }, withHost, "Ajouter la feuille de l'animateur"), printButton);
+  const phones = h("div", { class: "group" }, h("div", { class: "field" }, h("span", { class: "label" }, "Cartes sur téléphone"),
+    h("small", { class: "t2" }, "Un code par carte, à scanner. Les téléphones ont besoin d'Internet pour l'ouvrir. Papier et téléphone peuvent jouer ensemble.")),
+    h("button", { onclick: () => app.state && showCodes(app.state.pack) }, icon("phone"), "Montrer les codes"),
+    h("button", { onclick: () => app.state && void printCodes(app.state.pack) }, icon("print"), "Imprimer les codes"));
 
   const forecast = h("p", { class: "forecast" });
   const preview = h("div", { class: "preview" });
@@ -95,7 +100,7 @@ export function cardsScreen(app: App): Screen {
     color.value = style.colors.main;
     resetColor.hidden = !pack.custom.color;
     pages.set(perPage);
-    printing.hidden = !pack.cards.length;
+    phones.hidden = printing.hidden = !pack.cards.length;
 
     const titles = new Map(pack.songs.map(s => [s.id, s.title]));
     fill(preview, ...(pack.cards.length
@@ -122,7 +127,7 @@ export function cardsScreen(app: App): Screen {
       h("div", { class: "group" }, size.el,
         h("label", { class: "check" }, free, "Offrir la case du centre"),
         h("div", { class: "field" }, h("label", { htmlFor: "count" }, "Nombre de cartes"), number, problem), make),
-      printing,
+      printing, phones,
       h("div", { class: "group" }, theme.el,
         h("div", { class: "field" }, h("label", { htmlFor: "word" }, "Mot au-dessus des colonnes"), word, wordHelp),
         h("div", { class: "field" }, h("label", { htmlFor: "free-text" }, "Texte de la case offerte"), freeText),
