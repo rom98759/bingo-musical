@@ -1,8 +1,9 @@
+import { link } from "./link.ts";
 import { mp3 } from "./mp3.ts";
 import type { Source } from "./source.ts";
 import { youtube } from "./youtube.ts";
 
-export const sources: readonly Source[] = [youtube, mp3];
+export const sources: readonly Source[] = [youtube, mp3, link];
 
 export const sourceOf = (id: string): Source | undefined => sources.find(s => s.id === id);
 

@@ -39,3 +39,22 @@ export function createMedia(events: MediaEvents): { el: HTMLElement; clip: ClipP
   show(null);
   return { el, clip, show };
 }
+
+/** Plays, pauses and resumes. `start` is called when nothing is playing; `draw` follows the player. */
+export function createToggle(clip: ClipPlayer, start: () => void, props: Record<string, unknown> = {}): { el: HTMLButtonElement; toggle(): void; draw(): void } {
+  const draw = () => {
+    const playing = clip.status === "playing";
+    if (el.dataset.playing === String(playing)) return;
+    el.dataset.playing = String(playing);
+    fill(el, icon(playing ? "pause" : "play"), playing ? "Pause" : "Lecture");
+  };
+  const toggle = () => {
+    if (clip.status === "playing") clip.pause();
+    else if (clip.status === "paused") clip.resume();
+    else start();
+    draw();
+  };
+  const el = h("button", { ...props, onclick: toggle });
+  draw();
+  return { el, toggle, draw };
+}

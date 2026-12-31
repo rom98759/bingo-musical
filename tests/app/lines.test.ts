@@ -32,3 +32,10 @@ test("a file name gives its title and artist", () => {
   assert.equal(songFromFile("99 Luftballons.mp3").title, "99 Luftballons");
   assert.equal(parseLines("Wham! - Last Christmas.mp3")[0]?.ref, "Wham! - Last Christmas.mp3");
 });
+
+test("a direct link alone takes its title from the file name", () => {
+  const ref = "https://example.com/m/01%20-%20Wham!%20-%20Last%20Christmas.mp3";
+  assert.deepEqual(parseLines(ref)[0], { title: "Last Christmas", artist: "Wham!", source: "link", ref, start: 0 });
+  assert.deepEqual(parseLines(`Bad - Michael Jackson ${ref}`)[0], { title: "Bad", artist: "Michael Jackson", source: "link", ref, start: 0 });
+  assert.equal(parseLines("https://example.com/%E0%A4%A.mp3")[0]?.source, "link");
+});

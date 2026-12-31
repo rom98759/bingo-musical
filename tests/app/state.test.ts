@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addSongs, editSong, emptyState, exportText, fileName, load, makeCards, openText, removeSong, save, setGrid } from "../../src/app/state.ts";
+import { addSongs, editSong, emptyState, exportText, fileName, load, makeCards, openText, removeSong, save, setGrid, swapNames } from "../../src/app/state.ts";
 import { markPlayed } from "../../src/engine/game.ts";
 import { seeded } from "../engine/random.ts";
 
@@ -75,4 +75,11 @@ test("file names are safe on every system", () => {
   const s = emptyState();
   assert.equal(fileName({ ...s, pack: { ...s.pack, title: "Années 80 : l'été / 2027 ?" } }), "annees-80-l-ete-2027.json");
   assert.equal(fileName({ ...s, pack: { ...s.pack, title: "???" } }), "bingo.json");
+});
+
+test("titles and artists read the wrong way round are swapped, only where asked and possible", () => {
+  const draft = (title: string, artist: string) => ({ title, artist, source: "mp3", ref: `${title}.mp3`, start: 0 });
+  const state = addSongs(emptyState(), [draft("ABBA", "Waterloo"), draft("Seul", ""), draft("Bad", "Michael Jackson")]);
+  const names = swapNames(state, ["s1", "s2"]).pack.songs.map(s => `${s.title}/${s.artist}`);
+  assert.deepEqual(names, ["Waterloo/ABBA", "Seul/", "Bad/Michael Jackson"]);
 });

@@ -1,5 +1,5 @@
 import { parseLines, songFromFile } from "../app/lines.ts";
-import { addSongs, editPack, editSong, removeSong, type AppState } from "../app/state.ts";
+import { addSongs, editPack, editSong, removeSong, swapNames, type AppState } from "../app/state.ts";
 import { cardsUsing } from "../engine/cards.ts";
 import { LIMITS } from "../pack/pack.ts";
 import type { Card, Song } from "../pack/types.ts";
@@ -7,7 +7,7 @@ import { matchInput } from "../sources/index.ts";
 import { mp3Library } from "../sources/mp3.ts";
 import type { App, Screen } from "./app.ts";
 import { confirmBox, fill, h, icon, pickFiles } from "./dom.ts";
-import { createMedia } from "./media.ts";
+import { createMedia, createToggle } from "./media.ts";
 import { clipSeconds, createClipPanel } from "./clip.ts";
 import { clipTimes, songProblem, syncRows } from "./songs.ts";
 import { plural } from "./text.ts";
@@ -23,9 +23,9 @@ export function listScreen(app: App): Screen {
   const say = (text: string) => { message.textContent = text; };
   const media = createMedia({
     progress: p => clip.progress(p),
-    end: () => clip.progress(null),
+    end: () => { clip.progress(null); toggle.draw(); },
     start: () => say(""),
-    error: (_song, text) => say(text),
+    error: (_song, text) => { say(text); toggle.draw(); },
   });
 
   const clip = createClipPanel(app, { song: () => current(), play: () => listen(), setDuration: s => media.clip.setDuration(s) });
@@ -57,10 +57,10 @@ export function listScreen(app: App): Screen {
     else name.input.value = song.title;
   } });
   const artist = field("song-artist", "Artiste", { maxLength: LIMITS.text, onchange: () => patch({ artist: artist.input.value.trim() }) });
-  const music = field("song-music", "Lien YouTube ou nom du fichier MP3", { maxLength: LIMITS.ref, onchange: () => {
+  const music = field("song-music", "Lien YouTube, lien audio ou nom du fichier MP3", { maxLength: LIMITS.ref, onchange: () => {
     const value = music.input.value.trim();
     const found = matchInput(value);
-    music.error.textContent = value && !found ? "Colle un lien YouTube, ou écris le nom d'un fichier (exemple : chanson.mp3)." : "";
+    music.error.textContent = value && !found ? "Colle un lien YouTube ou un lien https vers un fichier audio, ou écris le nom d'un fichier (exemple : chanson.mp3)." : "";
     if (!value) patch({ ref: "" });
     else if (found) patch({ source: found.source, ref: found.ref, ...(found.start ? { start: found.start } : {}) });
   } });
@@ -71,13 +71,17 @@ export function listScreen(app: App): Screen {
     clip.progress(null);
     media.clip.play(song, clipSeconds(app.state));
     media.show(song);
+    toggle.draw();
   };
+  const silence = () => { media.clip.stop(); toggle.draw(); };
+  const stop = () => { silence(); clip.progress(null); };
+  const toggle = createToggle(media.clip, listen, { class: "grow" });
   const remove = async () => {
     const song = current();
     if (!song || !app.state) return;
     const used = cardsUsing(app.state.pack.cards, song.id).length;
     if (used && !await confirmBox("Supprimer ce titre ?", `Il est sur ${plural(used, "carte")} : toutes les cartes seront effacées, il faudra les refaire et les réimprimer.`, "Supprimer le titre")) return;
-    media.clip.stop();
+    silence();
     selected = null;
     app.change(s => removeSong(s, song.id));
   };
@@ -86,8 +90,7 @@ export function listScreen(app: App): Screen {
   const form = h("div", { class: "detail" },
     media.el, clip.time,
     h("div", { class: "row" },
-      h("button", { class: "grow", onclick: listen }, icon("play"), "Écouter l'extrait"),
-      h("button", { onclick: () => { media.clip.stop(); clip.progress(null); } }, icon("stop"), "Arrêter")),
+      toggle.el, h("button", { onclick: stop }, icon("stop"), "Arrêter")),
     clip.el,
     name.el, artist.el, music.el,
     h("button", { class: "ter danger-text", onclick: remove }, icon("cross"), "Supprimer ce titre"));
@@ -123,7 +126,11 @@ export function listScreen(app: App): Screen {
       .sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
     refresh();
     if (fresh.length && await confirmBox(`Ajouter ${plural(fresh.length, "titre")} ?`, "Ces fichiers ne sont pas encore dans ta liste. Le titre et l'artiste viennent du nom de chaque fichier.", "Ajouter à la liste", false)) {
+      const old = new Set(app.state?.pack.songs.map(s => s.id));
       add(fresh.length, s => addSongs(s, fresh.map(f => songFromFile(f.name))));
+      const added = app.state?.pack.songs.filter(s => !old.has(s.id) && s.artist).map(s => s.id) ?? [];
+      // Both orders are common in file names, and nothing tells them apart
+      if (added.length) message.append(" Titres et artistes inversés ? ", h("button", { class: "link", onclick: () => app.change(s => swapNames(s, added)) }, "Les échanger"));
     } else say(`${plural(count, "fichier")} audio prêt${count > 1 ? "s" : ""}.`);
   };
 
@@ -138,9 +145,9 @@ export function listScreen(app: App): Screen {
 
   const screen: Screen = {
     el,
-    leave: () => media.clip.stop(),
+    leave: () => silence(),
     reset() {
-      media.clip.stop();
+      silence();
       media.show(null);
       selected = null;
       say("");
@@ -169,7 +176,7 @@ export function listScreen(app: App): Screen {
   function choose(id: string): void {
     selected = id;
     say("");
-    media.clip.stop();
+    silence();
     media.show(current());
     clip.progress(null);
     refresh();
