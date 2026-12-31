@@ -242,9 +242,9 @@ input[type=color] { width: 64px; height: 40px; padding: 4px; border: 1px solid v
 .phone .letter { align-self: end; font: 400 22px/1.2 var(--title-font), "Hanken Grotesk", sans-serif; color: var(--main); }
 .phone .cells { grid-template-rows: auto; }
 /* The longest word (--w letters) has to fit the cell */
-.phone .cells button, .phone .free { position: relative; min-width: 0; padding: 2px; border: 1.5px solid var(--deep); border-radius: var(--r2); background: #fff; color: inherit; white-space: normal; line-height: 1.15; font-weight: 600; font-size: min(15px, (min(100vw, 560px) - 16px) * 1.55 / var(--n) / var(--w)); touch-action: manipulation; }
+.phone .cells button, .phone .free { position: relative; min-width: 0; padding: 2px; border: 1.5px solid var(--deep); border-radius: var(--r2); background: #fff; color: inherit; white-space: normal; line-height: 1.15; font-weight: 600; font-size: min(14px, (min(100vw, 560px) - 16px) * 1.5 / var(--n) / var(--w)); touch-action: manipulation; }
 .phone .cells button > * { pointer-events: none; }
-.phone .cells button svg { display: none; position: absolute; right: 3px; top: 3px; width: 13px; height: 13px; color: var(--deep); }
+.phone .cells button svg { display: none; position: absolute; right: -6px; top: -6px; width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: var(--deep); color: #fff; stroke-width: 3; }
 .phone .cells [aria-pressed=true] { background: color-mix(in oklab, var(--main) 22%, #fff); border-color: var(--main); box-shadow: inset 0 0 0 2px var(--main); }
 .phone .cells [aria-pressed=true] svg { display: block; }
 .phone .free { display: grid; place-content: center; justify-items: center; gap: 2px; border-color: var(--main); color: var(--main); font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
