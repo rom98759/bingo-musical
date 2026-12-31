@@ -6,7 +6,7 @@ import { h, svg } from "./dom.ts";
 /** Long titles get smaller letters so that they stay inside their cell. */
 export const lengthClass = (title: string): string => (title.length > 55 ? "longer" : title.length > 27 ? "long" : "");
 
-const longestWord = (title: string): number => Math.max(1, ...title.split(/[\s-]+/).map(w => w.length));
+export const longestWord = (title: string): number => Math.max(1, ...title.split(/[\s-]+/).map(w => w.length));
 
 /** One card as printed. Sizes follow the CSS variable --u, one millimetre on a full page. */
 export function cardSheet(pack: Pack, card: Card, index: number, style: CardStyle, titles: ReadonlyMap<string, string>): HTMLElement {
